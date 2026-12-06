@@ -5,6 +5,7 @@ import { createBoss, ensureQueues, registerWorker } from "@shuki/jobs";
 import { Storage } from "@shuki/storage";
 import type { WorkerContext } from "./context";
 import { createClipUrlHandler } from "./handlers/paper-clip-url";
+import { backfillImages, createImagesHandler } from "./handlers/paper-images";
 import { backfillIndex, createIndexHandler } from "./handlers/paper-index";
 import { createPaperProcessHandler } from "./handlers/paper-process";
 import { backfillThumbnails, createThumbnailHandler } from "./handlers/paper-thumbnail";
@@ -45,7 +46,9 @@ await registerWorker(context.boss, "paper.index", createIndexHandler(context), {
   // Embedding is the heavy part – keep it serial so a local model is not overloaded.
   concurrency: 1,
 });
+await registerWorker(context.boss, "paper.images", createImagesHandler(context), { concurrency });
 await backfillThumbnails(context);
+await backfillImages(context);
 await backfillIndex(context);
 
 console.log(`Shuki worker started (concurrency ${concurrency}, AI ${context.ai ? "on" : "off"})`);

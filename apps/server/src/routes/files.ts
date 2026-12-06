@@ -106,6 +106,34 @@ export const filesRoutes = new Hono<AppEnv>()
     });
   })
 
+  .get("/papers/:paperId/images/:imageId", async (c) => {
+    const user = c.get("user");
+    if (!user) throw new HTTPException(401);
+    const { db, storage } = c.get("services");
+
+    const imageId = c.req.param("imageId");
+    if (!/^[a-f0-9]{32}$/.test(imageId)) throw new HTTPException(404);
+    const found = await db.query.paper.findFirst({
+      where: and(eq(paper.id, c.req.param("paperId")), eq(paper.userId, user.id)),
+      columns: { id: true },
+    });
+    if (!found) throw new HTTPException(404);
+
+    const object = await storage
+      .get(storageKeys.paperImage(user.id, found.id, imageId))
+      .catch(() => null);
+    if (!object) throw new HTTPException(404);
+    return new Response(object.body, {
+      headers: {
+        "Content-Type": object.contentType ?? "application/octet-stream",
+        ...(object.contentLength ? { "Content-Length": String(object.contentLength) } : {}),
+        "Cache-Control": "private, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'",
+      },
+    });
+  })
+
   .get("/files/:fileId", async (c) => {
     const user = c.get("user");
     if (!user) throw new HTTPException(401);

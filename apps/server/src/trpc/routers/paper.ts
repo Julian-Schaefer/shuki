@@ -107,6 +107,7 @@ export const paperRouter = router({
         error: true,
         indexedAt: true,
         indexError: true,
+        thumbnailAt: true,
       },
     });
     if (!found) throw new TRPCError({ code: "NOT_FOUND" });
@@ -116,14 +117,18 @@ export const paperRouter = router({
       .where(and(eq(file.paperId, found.id), eq(file.mimeType, "application/pdf")))
       .limit(1);
     const [content] = await ctx.db
-      .select({
-        html: paperContent.html,
-        imageUrl: paperContent.imageUrl,
-        embeddable: paperContent.embeddable,
-      })
+      .select({ html: paperContent.html, embeddable: paperContent.embeddable })
       .from(paperContent)
       .where(eq(paperContent.paperId, found.id));
-    return { ...found, pdf: pdf ?? null, website: content?.html != null ? content : null };
+    // The worker stores the article image as the thumbnail, so viewers never hotlink it.
+    const imageUrl = found.thumbnailAt
+      ? `/api/papers/${found.id}/thumbnail?v=${found.thumbnailAt.getTime()}`
+      : null;
+    return {
+      ...found,
+      pdf: pdf ?? null,
+      website: content?.html != null ? { ...content, imageUrl } : null,
+    };
   }),
 
   setTags: protectedProcedure
@@ -217,6 +222,7 @@ export const paperRouter = router({
     await Promise.allSettled([
       ...files.map((f) => ctx.storage.delete(f.storageKey)),
       ctx.storage.delete(storageKeys.paperThumbnail(ctx.user.id, deleted.id)),
+      ctx.storage.deletePrefix(storageKeys.paperImagesPrefix(ctx.user.id, deleted.id)),
     ]);
     return deleted;
   }),

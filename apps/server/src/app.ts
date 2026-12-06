@@ -20,10 +20,35 @@ export type AppEnv = {
   };
 };
 
+/** `frame-src` stays open for the live preview of saved websites; everything else is same-origin. */
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "frame-src http: https:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 export function createApp(services: Services, auth: Auth) {
   const app = new Hono<AppEnv>();
 
   app.use(logger());
+
+  app.use(async (c, next) => {
+    await next();
+    if (!c.res.headers.has("Content-Security-Policy")) {
+      c.res.headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+    }
+    c.res.headers.set("X-Content-Type-Options", "nosniff");
+    c.res.headers.set("Referrer-Policy", "same-origin");
+  });
 
   app.onError((error, c) => {
     if (error instanceof HTTPException) return error.getResponse();

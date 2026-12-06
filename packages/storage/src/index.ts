@@ -2,8 +2,10 @@ import type { Readable } from "node:stream";
 import {
   CreateBucketCommand,
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
@@ -83,6 +85,26 @@ export class Storage {
   async delete(key: string): Promise<void> {
     await this.#client.send(new DeleteObjectCommand({ Bucket: this.#bucket, Key: key }));
   }
+
+  async deletePrefix(prefix: string): Promise<void> {
+    let token: string | undefined;
+    do {
+      const page = await this.#client.send(
+        new ListObjectsV2Command({
+          Bucket: this.#bucket,
+          Prefix: prefix,
+          ContinuationToken: token,
+        }),
+      );
+      const objects = (page.Contents ?? []).flatMap((o) => (o.Key ? [{ Key: o.Key }] : []));
+      if (objects.length) {
+        await this.#client.send(
+          new DeleteObjectsCommand({ Bucket: this.#bucket, Delete: { Objects: objects } }),
+        );
+      }
+      token = page.NextContinuationToken;
+    } while (token);
+  }
 }
 
 export const storageKeys = {
@@ -90,4 +112,8 @@ export const storageKeys = {
     `users/${userId}/papers/${paperId}/${fileId}`,
   paperThumbnail: (userId: string, paperId: string) =>
     `users/${userId}/papers/${paperId}/thumbnail`,
+  paperImagesPrefix: (userId: string, paperId: string) =>
+    `users/${userId}/papers/${paperId}/images/`,
+  paperImage: (userId: string, paperId: string, imageId: string) =>
+    `users/${userId}/papers/${paperId}/images/${imageId}`,
 };

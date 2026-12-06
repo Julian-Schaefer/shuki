@@ -1,5 +1,6 @@
+import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
-import { extractArticle } from "./extract-article";
+import { extractArticle, keepImages } from "./extract-article";
 import { fetchPage, isPrivateAddress, PermanentFetchError } from "./fetch-page";
 
 const page = `<!doctype html>
@@ -93,5 +94,56 @@ describe("preview image fallback", () => {
     expect(extractArticle(html, "https://example.org/a/b").imageUrl).toBe(
       "https://example.org/figures/diagram.png",
     );
+  });
+});
+
+describe("extractArticle figures", () => {
+  const text = (n: number) =>
+    `<p class="reading-column">${"A long sentence about evaluating agents, with a comma, and more words. ".repeat(n)}</p>`;
+
+  it('keeps images whose Tailwind wrapper classes contain "hidden"', () => {
+    const item = (name: string) => `<div class="lightbox-item relative overflow-hidden rounded-sm">
+      <a class="zoom"><img src="https://cdn.example/${name}.jpg" width="1024" height="576"></a>
+      <div class="caption-content">Satellite image of the test area, ${name} the reported event.<div class="credit">Credit: Example Agency</div></div>
+    </div>`;
+    const html = `<html><head><title>T</title></head><body><main><article><div class="post-content">
+      <h2>Intro</h2>${text(6)}${text(5)}
+      <div class="lightbox align-fullwidth">
+        <div class="gallery-1-up">${item("before")}</div>
+        <div class="flex"><div>${item("during")}<div class="md:hidden"><div class="gallery-caption">Two views</div></div></div>
+          <div class="flex-1">${item("after")}</div></div>
+      </div>
+      ${text(7)}${text(6)}</div></article></main></body></html>`;
+
+    const { html: article } = extractArticle(html, "https://example.org/post");
+
+    for (const name of ["before", "during", "after"]) {
+      expect(article).toContain(`https://cdn.example/${name}.jpg`);
+    }
+  });
+
+  it("leaves author avatars to Readability", () => {
+    const { document } = parseHTML(`<html><body><article>
+      <div class="author-card"><div class="author-card__user-media">
+        <div class="author-card-image"><img src="https://cdn.example/avatar.jpg?w=150"></div>
+      </div></div></article></body></html>`);
+
+    keepImages(document);
+
+    expect(document.querySelector(".author-card__user-media")).not.toBeNull();
+    expect(document.querySelector("figure")).toBeNull();
+  });
+
+  it("keeps figures whose wrapper class Readability would score as noise", () => {
+    const html = `<html><head><title>T</title></head><body><main><article class="Article"><div class="body">
+      <h2>Intro</h2>${text(6)}${text(5)}
+      <div class="PA4F1q_media-column"><figure class="Duq99q_e-imageWithCaption">
+        <img src="https://cdn.example/chart.png" alt=""><figcaption>Figure 1: caption</figcaption>
+      </figure></div>${text(7)}${text(6)}</div></article></main></body></html>`;
+
+    const { html: article } = extractArticle(html, "https://example.org/post");
+
+    expect(article).toContain("https://cdn.example/chart.png");
+    expect(article).toContain("Figure 1: caption");
   });
 });

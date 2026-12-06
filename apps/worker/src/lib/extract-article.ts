@@ -73,8 +73,88 @@ function firstContentImage(html: string, url: string): string | null {
   return null;
 }
 
+type Document = ReturnType<typeof parseHTML>["document"];
+type Element = NonNullable<ReturnType<Document["querySelector"]>>;
+
+// Readability's own class-name patterns (Readability.js REGEXPS.negative / unlikelyCandidates).
+const NOISE_MARKER =
+  /-ad-|hidden|banner|combx|comment|com-|contact|footer|gdpr|masthead|media|meta|outbrain|promo|related|scroll|share|shoutbox|sidebar|skyscraper|sponsor|shopping|tags|widget|ai2html|breadcrumbs|community|cover-wrap|disqus|extra|header|legends|menu|remark|replies|rss|social|supplemental|ad-break|agegate|pagination|pager|popup|yom-remote/i;
+const PERSON_MARKER = /author|avatar|byline|profile|headshot|\bbio\b/i;
+const IMAGE_BOX_MAX_TEXT = 300;
+
+const marker = (element: Element) =>
+  `${element.getAttribute("class") ?? ""} ${element.getAttribute("id") ?? ""}`;
+
+const unmark = (element: Element) => {
+  element.removeAttribute("class");
+  element.removeAttribute("id");
+};
+
+function textOutsideCaptions(element: Element): number {
+  let length = element.textContent?.trim().length ?? 0;
+  for (const caption of element.querySelectorAll("figcaption")) {
+    length -= caption.textContent?.trim().length ?? 0;
+  }
+  return length;
+}
+
+/**
+ * Readability drops images whose wrapper class sounds like noise ("media-column") and blocks with
+ * several images but no paragraphs (galleries). Neutralize the wrappers' classes and turn image-only
+ * blocks into <figure>s, which Readability keeps. Measured against a corpus of real articles.
+ */
+export function keepImages(document: Document) {
+  for (const element of document.querySelectorAll("img, source")) {
+    const srcset = element.getAttribute("srcSet");
+    if (srcset && !element.getAttribute("srcset")) element.setAttribute("srcset", srcset);
+  }
+
+  for (const figure of document.querySelectorAll("figure")) {
+    unmark(figure);
+    const wrapper = figure.parentElement;
+    if (wrapper?.querySelectorAll("figure").length === 1) unmark(wrapper);
+  }
+
+  for (const img of [...document.querySelectorAll("img")]) {
+    const width = Number(img.getAttribute("width"));
+    const height = Number(img.getAttribute("height"));
+    if ((width && width < 48) || (height && height < 48)) continue;
+    if (img.closest("header, footer, nav, aside")) continue;
+
+    let box: Element | null = null;
+    for (let element = img.parentElement; element; element = element.parentElement) {
+      if (/^(BODY|ARTICLE|MAIN|SECTION|HEADER|FOOTER|NAV|ASIDE|P|LI|TD)$/.test(element.tagName)) {
+        break;
+      }
+      if (PERSON_MARKER.test(marker(element))) {
+        box = null;
+        break;
+      }
+      // Readability's class penalty applies inside figures too, so clean up to the figure.
+      if (element.tagName === "FIGURE") {
+        box = element;
+        break;
+      }
+      if (textOutsideCaptions(element) > IMAGE_BOX_MAX_TEXT) break;
+      box = element;
+    }
+    if (!box) continue;
+
+    for (let element = img.parentElement; element && element !== box.parentElement; ) {
+      if (NOISE_MARKER.test(marker(element))) unmark(element);
+      element = element.parentElement;
+    }
+    if (box.tagName === "DIV") {
+      const figure = document.createElement("figure");
+      while (box.firstChild) figure.appendChild(box.firstChild);
+      box.replaceWith(figure);
+    }
+  }
+}
+
 export function extractArticle(html: string, url: string): ExtractedArticle {
   const { document } = parseHTML(html);
+  keepImages(document);
 
   // The reader view lives outside the original site.
   for (const element of document.querySelectorAll("[href], [src], [srcset]")) {

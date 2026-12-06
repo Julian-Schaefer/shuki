@@ -5,6 +5,7 @@ import { storageKeys } from "@shuki/storage";
 import type { WorkerContext } from "../context";
 import { extractArticle } from "../lib/extract-article";
 import { fetchPage, PermanentFetchError } from "../lib/fetch-page";
+import { localizeImages } from "../lib/localize-images";
 import { markProcessing, recordFailure } from "../lib/paper-status";
 import { tryGenerateThumbnail } from "../lib/thumbnail";
 import { enqueueIndex } from "./paper-index";
@@ -67,7 +68,11 @@ export const createClipUrlHandler =
       const article = extractArticle(page.html, page.finalUrl);
       const content = {
         content: article.text,
-        html: article.html,
+        html: await localizeImages(ctx, {
+          userId: current.userId,
+          paperId,
+          html: article.html,
+        }),
         imageUrl: article.imageUrl,
         embeddable: page.embeddable,
       };

@@ -32,6 +32,10 @@ export const queues = {
     schema: z.object({ paperId: z.uuid() }),
     options: { retryLimit: 1, retryDelay: 60, expireInSeconds: 5 * 60 },
   }),
+  "paper.images": defineQueue({
+    schema: z.object({ paperId: z.uuid() }),
+    options: { retryLimit: 1, retryDelay: 60, expireInSeconds: 10 * 60 },
+  }),
 } satisfies Record<string, QueueDefinition<z.ZodType>>;
 
 export type QueueName = keyof typeof queues;
