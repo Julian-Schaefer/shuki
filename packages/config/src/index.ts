@@ -41,6 +41,9 @@ export const serverEnvSchema = commonSchema
     /** Served statically when set. */
     WEB_DIST_DIR: z.string().optional(),
     MAX_UPLOAD_MB: z.coerce.number().int().positive().default(100),
+    /** Paper graph via OpenAlex; sends titles and DOIs to api.openalex.org. */
+    DISCOVERY_ENABLED: booleanString.default(true),
+    OPENALEX_API_KEY: z.string().optional(),
   });
 
 export const workerEnvSchema = commonSchema

@@ -24,7 +24,7 @@ const paperId = z.object({ id: z.uuid() });
 
 const webUrl = z.url({ protocol: /^https?$/, message: "Enter a valid http(s) URL" }).max(2048);
 
-function enqueueProcessing(
+export function enqueueProcessing(
   boss: Parameters<typeof enqueue>[0],
   target: { id: string; sourceType: string },
   options: { replaceTitle?: boolean } = {},
@@ -98,7 +98,16 @@ export const paperRouter = router({
   preview: protectedProcedure.input(paperId).query(async ({ ctx, input }) => {
     const found = await ctx.db.query.paper.findFirst({
       where: and(eq(paper.id, input.id), eq(paper.userId, ctx.user.id)),
-      columns: { id: true, title: true, url: true, sourceType: true, status: true, error: true },
+      columns: {
+        id: true,
+        title: true,
+        url: true,
+        sourceType: true,
+        status: true,
+        error: true,
+        indexedAt: true,
+        indexError: true,
+      },
     });
     if (!found) throw new TRPCError({ code: "NOT_FOUND" });
     const [pdf] = await ctx.db

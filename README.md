@@ -11,6 +11,8 @@ A self-hostable, open-source home for your research papers and the knowledge you
 - 👀 Live preview panel for PDFs and websites (reader view or the live page)
 - 🗃️ List or card view – cards show the first PDF page or the website image
 - 📖 Full-screen reading mode – mark a passage in a PDF or saved website and attach a note to it
+- 💬 Chat with a paper (RAG over pgvector) – answers cite the passages they are based on; works with OpenAI, Ollama or any OpenAI-compatible API
+- 🕸️ Paper graph – explore references, citations and related work (via OpenAlex), hop from paper to paper and add new finds to your library
 - 🗂️ Nested folders and tags to organize papers
 - 👥 Multi-user – the first account becomes admin, sign-ups can be closed
 - ⚙️ Background processing via a job queue (metadata, full text, embeddings – coming soon)
@@ -83,7 +85,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, e.g. how to add a new ba
 1. Paper import: PDF text extraction, DOI/arXiv import, metadata enrichment (Crossref, arXiv, OpenAlex), PDF viewer
 2. Full-text search across papers (PostgreSQL FTS + trigram)
 3. Notes linked to papers
-4. Embeddings, semantic search and summaries via any OpenAI-compatible provider (OpenAI, Ollama, …)
+4. Library-wide semantic search and summaries (embeddings are already in place)
 5. Export/import (BibTeX, Markdown), sharing between users
 
 ## License

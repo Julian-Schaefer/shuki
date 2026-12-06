@@ -24,6 +24,10 @@ export const queues = {
     }),
     options: { retryLimit: 2, retryDelay: 30, retryBackoff: true, expireInSeconds: 5 * 60 },
   }),
+  "paper.index": defineQueue({
+    schema: z.object({ paperId: z.uuid() }),
+    options: { retryLimit: 2, retryDelay: 60, retryBackoff: true, expireInSeconds: 30 * 60 },
+  }),
   "paper.thumbnail": defineQueue({
     schema: z.object({ paperId: z.uuid() }),
     options: { retryLimit: 1, retryDelay: 60, expireInSeconds: 5 * 60 },

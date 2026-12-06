@@ -1,7 +1,9 @@
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import { router } from "./init";
 import { adminRouter } from "./routers/admin";
+import { chatRouter } from "./routers/chat";
 import { folderRouter } from "./routers/folder";
+import { graphRouter } from "./routers/graph";
 import { noteRouter } from "./routers/note";
 import { paperRouter } from "./routers/paper";
 import { systemRouter } from "./routers/system";
@@ -12,6 +14,8 @@ export const appRouter = router({
   folder: folderRouter,
   paper: paperRouter,
   note: noteRouter,
+  chat: chatRouter,
+  graph: graphRouter,
   tag: tagRouter,
   admin: adminRouter,
 });
@@ -19,3 +23,4 @@ export const appRouter = router({
 export type AppRouter = typeof appRouter;
 export type RouterInputs = inferRouterInputs<AppRouter>;
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
+export type { ChatMessage, ChatSource } from "../chat-types";

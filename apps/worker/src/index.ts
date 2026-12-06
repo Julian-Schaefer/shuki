@@ -1,9 +1,11 @@
+import { createAi } from "@shuki/ai";
 import { loadEnv, workerEnvSchema } from "@shuki/config";
 import { createDb } from "@shuki/db";
 import { createBoss, ensureQueues, registerWorker } from "@shuki/jobs";
 import { Storage } from "@shuki/storage";
 import type { WorkerContext } from "./context";
 import { createClipUrlHandler } from "./handlers/paper-clip-url";
+import { backfillIndex, createIndexHandler } from "./handlers/paper-index";
 import { createPaperProcessHandler } from "./handlers/paper-process";
 import { backfillThumbnails, createThumbnailHandler } from "./handlers/paper-thumbnail";
 
@@ -18,6 +20,7 @@ const context: WorkerContext = {
     maintenance: true,
   }),
   storage: new Storage(env),
+  ai: createAi(env),
 };
 
 context.boss.on("error", (error) => console.error("[pg-boss]", error));
@@ -38,9 +41,14 @@ await registerWorker(context.boss, "paper.clip-url", createClipUrlHandler(contex
 await registerWorker(context.boss, "paper.thumbnail", createThumbnailHandler(context), {
   concurrency,
 });
+await registerWorker(context.boss, "paper.index", createIndexHandler(context), {
+  // Embedding is the heavy part – keep it serial so a local model is not overloaded.
+  concurrency: 1,
+});
 await backfillThumbnails(context);
+await backfillIndex(context);
 
-console.log(`Shuki worker started (concurrency ${concurrency})`);
+console.log(`Shuki worker started (concurrency ${concurrency}, AI ${context.ai ? "on" : "off"})`);
 
 let shuttingDown = false;
 async function shutdown(signal: string) {

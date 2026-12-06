@@ -82,17 +82,52 @@ Migrations run automatically via the `migrate` service before the app and worker
 
 To build the image from source instead: `docker compose build`.
 
-## AI features (optional)
+## Railway
 
-Semantic search and summaries (coming soon) work with any OpenAI-compatible API. For a fully local setup with [Ollama](https://ollama.com):
+[Railway](https://railway.com) builds the image from your GitHub repository. One project holds four services:
+
+1. **Postgres** – deploy the [pgvector template](https://railway.com/deploy/pgvector-1) (the default Postgres has no pgvector) and name the service `Postgres`.
+2. **Bucket** – _Create → Bucket_. Its _Credentials_ tab has the S3 endpoint, bucket name, region and keys.
+3. **app** – _Create → GitHub Repo_, then under _Settings → Config-as-code_ set the config file to `/deploy/railway/app.json`. It builds `docker/Dockerfile`, runs migrations as pre-deploy command and checks `/health`. Under _Networking_ generate a domain for port 3000.
+4. **worker** – the same repo with config file `/deploy/railway/worker.json` (start command `shuki worker`, no domain).
+
+Add these as _Shared Variables_ and share them with `app` and `worker`:
 
 ```env
-AI_BASE_URL=http://ollama:11434/v1
-AI_EMBEDDING_MODEL=nomic-embed-text
-AI_CHAT_MODEL=llama3.1
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+APP_URL=https://${{app.RAILWAY_PUBLIC_DOMAIN}}
+BETTER_AUTH_SECRET=<openssl rand -base64 32>
+S3_ENDPOINT=<bucket endpoint>
+S3_BUCKET=<bucket name>
+S3_REGION=<bucket region>
+S3_ACCESS_KEY_ID=<bucket access key>
+S3_SECRET_ACCESS_KEY=<bucket secret key>
+S3_FORCE_PATH_STYLE=false
 ```
 
-Without `AI_BASE_URL` all AI features stay disabled.
+Railway's shared IPs use up OpenAlex's keyless budget quickly, so set `OPENALEX_API_KEY` for the paper graph. A local Ollama isn't reachable from Railway – point `AI_BASE_URL` at a hosted provider or leave it unset.
+
+## AI features (optional)
+
+The paper chat in the reading mode works with any OpenAI-compatible API (OpenAI, Ollama, LM Studio, vLLM, OpenRouter, …). The worker splits every paper into chunks, embeds them with `AI_EMBEDDING_MODEL` and stores them in pgvector; the chat answers with `AI_CHAT_MODEL` and cites the passages it used.
+
+Fully local with [Ollama](https://ollama.com) on the Docker host (`ollama pull nomic-embed-text` plus a chat model):
+
+```env
+AI_BASE_URL=http://host.docker.internal:11434/v1
+AI_EMBEDDING_MODEL=nomic-embed-text
+AI_CHAT_MODEL=qwen3:8b
+```
+
+On Linux, add `extra_hosts: ["host.docker.internal:host-gateway"]` to the `app` and `worker` services. With OpenAI set `AI_BASE_URL=https://api.openai.com/v1`, `AI_API_KEY` and e.g. `text-embedding-3-small` / `gpt-5-mini`.
+
+Existing papers are indexed automatically when the worker starts; changing `AI_EMBEDDING_MODEL` re-indexes everything. Without `AI_BASE_URL` all AI features stay disabled.
+
+## Paper graph
+
+Every paper has a graph of the papers it cites, the papers citing it and related work, including papers that aren't in your library yet. The data comes from [OpenAlex](https://openalex.org), so opening a graph sends the paper's title, DOI or arXiv id to `api.openalex.org`. Set `DISCOVERY_ENABLED=false` to turn this off.
+
+Without a key, OpenAlex grants a small shared daily budget per IP address, which is enough for personal use. For more, create a free key at [openalex.org/settings/api](https://openalex.org/settings/api) and set `OPENALEX_API_KEY`.
 
 ## Configuration reference
 
@@ -112,4 +147,6 @@ Without `AI_BASE_URL` all AI features stay disabled.
 | `CLIPPER_ALLOW_PRIVATE_NETWORKS`                                   | `false`                 | Allow saving websites from private/internal networks (keep off on shared instances) |
 | `WORKER_CONCURRENCY`                                               | `2`                     | Jobs processed in parallel per worker                                               |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_EMBEDDING_MODEL`, `AI_CHAT_MODEL` | –                       | Optional AI provider                                                                |
+| `DISCOVERY_ENABLED`                                                | `true`                  | Paper graph via OpenAlex                                                            |
+| `OPENALEX_API_KEY`                                                 | –                       | Optional OpenAlex key for a larger daily budget                                     |
 | `LOG_LEVEL`                                                        | `info`                  | `debug`, `info`, `warn`, `error`                                                    |

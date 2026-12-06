@@ -22,6 +22,14 @@ const tsvector = customType<{ data: string }>({
   dataType: () => "tsvector",
 });
 
+// Dimension-less so the embedding model can change without a migration. Retrieval is
+// always scoped to one paper, so an exact scan is fast enough without an ANN index.
+const vector = customType<{ data: number[]; driverData: string }>({
+  dataType: () => "vector",
+  toDriver: (value) => `[${value.join(",")}]`,
+  fromDriver: (value) => JSON.parse(value) as number[],
+});
+
 const timestamps = {
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp({ withTimezone: true })
@@ -81,6 +89,7 @@ export const paper = pgTable(
     venue: text(),
     doi: text(),
     arxivId: text(),
+    openalexId: text(),
     url: text(),
     folderId: uuid().references(() => folder.id, { onDelete: "set null" }),
     sourceType: paperSourceType().notNull().default("manual"),
@@ -88,11 +97,16 @@ export const paper = pgTable(
     error: text(),
     /** Also used for cache busting. */
     thumbnailAt: timestamp({ withTimezone: true }),
+    /** Set once text + embeddings are in `paper_chunk`. */
+    indexedAt: timestamp({ withTimezone: true }),
+    indexedModel: text(),
+    indexError: text(),
     ...timestamps,
   },
   (t) => [
     index().on(t.userId, t.createdAt),
     index().on(t.folderId),
+    index().on(t.userId, t.openalexId),
     uniqueIndex("paper_user_doi_unique").on(t.userId, t.doi).where(sql`${t.doi} is not null`),
     uniqueIndex("paper_user_arxiv_unique")
       .on(t.userId, t.arxivId)
@@ -178,4 +192,37 @@ export const note = pgTable(
     ...timestamps,
   },
   (t) => [index().on(t.userId, t.updatedAt), index().on(t.paperId)],
+);
+
+export const paperChunk = pgTable(
+  "paper_chunk",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    paperId: uuid()
+      .notNull()
+      .references(() => paper.id, { onDelete: "cascade" }),
+    userId: ownerId(),
+    index: integer().notNull(),
+    content: text().notNull(),
+    page: integer(),
+    embedding: vector().notNull(),
+    embeddingModel: text().notNull(),
+  },
+  (t) => [index().on(t.paperId, t.index)],
+);
+
+export const chatMessage = pgTable(
+  "chat_message",
+  {
+    id: text().primaryKey(),
+    userId: ownerId(),
+    paperId: uuid()
+      .notNull()
+      .references(() => paper.id, { onDelete: "cascade" }),
+    role: text().$type<"user" | "assistant">().notNull(),
+    /** AI SDK `UIMessage` parts. */
+    parts: jsonb().$type<unknown[]>().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.paperId, t.createdAt)],
 );

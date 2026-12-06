@@ -3,6 +3,7 @@ import type { JobHandler } from "@shuki/jobs";
 import type { WorkerContext } from "../context";
 import { markProcessing, recordFailure } from "../lib/paper-status";
 import { tryGenerateThumbnail } from "../lib/thumbnail";
+import { enqueueIndex } from "./paper-index";
 
 /** Skeleton – later fans out to PDF ingest, metadata enrichment, indexing and embeddings. */
 export const createPaperProcessHandler =
@@ -23,6 +24,7 @@ export const createPaperProcessHandler =
 
       await tryGenerateThumbnail(ctx, paperId);
       await db.update(paper).set({ status: "ready" }).where(eq(paper.id, paperId));
+      await enqueueIndex(ctx, paperId);
       console.log(`[paper.process] paper ${paperId} ready (${files.length} file(s))`);
     } catch (error) {
       const retry = await recordFailure(db, { paperId, queue: "paper.process", job, error });

@@ -1,6 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { linkOptions } from "@tanstack/react-router";
-import { NotebookPenIcon, SearchIcon, Settings2Icon } from "lucide-react";
+import { NotebookPenIcon, SearchIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { NavLibrary } from "@/components/nav-library";
 import { type NavItem, NavMain } from "@/components/nav-main";
@@ -14,12 +13,8 @@ import {
   SidebarHeader,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { sessionQuery } from "@/lib/auth-client";
 
 export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
-  const { data: session } = useQuery(sessionQuery);
-  const isAdmin = session?.user.role === "admin";
-
   const navMain: NavItem[] = [
     {
       title: "Notes",
@@ -32,15 +27,6 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
       icon: <SearchIcon />,
       match: (pathname) => pathname.startsWith("/search"),
       link: linkOptions({ to: "/search" }),
-    },
-    {
-      title: "Settings",
-      icon: <Settings2Icon />,
-      match: (pathname) => pathname.startsWith("/settings"),
-      items: [
-        { title: "General", link: linkOptions({ to: "/settings" }) },
-        ...(isAdmin ? [{ title: "Users", link: linkOptions({ to: "/settings/users" }) }] : []),
-      ],
     },
   ];
 

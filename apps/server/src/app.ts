@@ -7,6 +7,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { logger } from "hono/logger";
 import type { Auth, AuthSession } from "./auth";
+import { chatRoutes } from "./routes/chat";
 import { filesRoutes } from "./routes/files";
 import type { Services } from "./services";
 import { appRouter } from "./trpc/router";
@@ -54,6 +55,7 @@ export function createApp(services: Services, auth: Auth) {
   });
 
   app.route("/api", filesRoutes);
+  app.route("/api", chatRoutes);
 
   app.all("/api/trpc/*", (c) =>
     fetchRequestHandler({

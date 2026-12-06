@@ -1,4 +1,4 @@
-import { MessageSquarePlusIcon } from "lucide-react";
+import { MessageSquarePlusIcon, SparklesIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** Lives inside the scroll container so it moves with the content. */
@@ -6,22 +6,34 @@ export function AnnotateButton({
   top,
   left,
   onClick,
+  onAsk,
 }: {
   top: number;
   left: number;
   onClick: () => void;
+  onAsk?: () => void;
 }) {
   return (
-    <Button
-      size="sm"
-      className="absolute z-20 -translate-x-1/2 shadow-md"
+    <div
+      role="toolbar"
+      className="absolute z-20 flex -translate-x-1/2 overflow-hidden rounded-md shadow-md"
       style={{ top, left }}
       // Keep the selection alive while clicking.
       onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
     >
-      <MessageSquarePlusIcon /> Note
-    </Button>
+      <Button size="sm" className="rounded-none" onClick={onClick}>
+        <MessageSquarePlusIcon /> Note
+      </Button>
+      {onAsk && (
+        <Button
+          size="sm"
+          className="rounded-none border-l border-primary-foreground/20"
+          onClick={onAsk}
+        >
+          <SparklesIcon /> Ask
+        </Button>
+      )}
+    </div>
   );
 }
 

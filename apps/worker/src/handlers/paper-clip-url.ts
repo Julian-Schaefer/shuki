@@ -7,6 +7,7 @@ import { extractArticle } from "../lib/extract-article";
 import { fetchPage, PermanentFetchError } from "../lib/fetch-page";
 import { markProcessing, recordFailure } from "../lib/paper-status";
 import { tryGenerateThumbnail } from "../lib/thumbnail";
+import { enqueueIndex } from "./paper-index";
 
 /** A URL serving a PDF is stored as the paper's PDF. */
 export const createClipUrlHandler =
@@ -58,6 +59,7 @@ export const createClipUrlHandler =
             error: null,
           })
           .where(eq(paper.id, paperId));
+        await enqueueIndex(ctx, paperId);
         console.log(`[paper.clip-url] paper ${paperId}: stored PDF from ${page.finalUrl}`);
         return;
       }
@@ -101,6 +103,7 @@ export const createClipUrlHandler =
           error: null,
         })
         .where(eq(paper.id, paperId));
+      await enqueueIndex(ctx, paperId);
       console.log(`[paper.clip-url] paper ${paperId}: saved ${page.finalUrl}`);
     } catch (error) {
       const retry = await recordFailure(db, {

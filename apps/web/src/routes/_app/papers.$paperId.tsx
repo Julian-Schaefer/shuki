@@ -11,6 +11,7 @@ import {
   PanelRightIcon,
   RotateCwIcon,
   Trash2Icon,
+  WaypointsIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { MoveToFolderSubmenu, useMovePapers } from "@/components/move-to-folder-menu";
@@ -18,7 +19,7 @@ import { type Crumb, PageHeader } from "@/components/page-header";
 import { isBusy, StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -109,6 +110,11 @@ function PaperPage() {
                 <BookOpenIcon /> <span className="hidden @xl/main:inline">Read</span>
               </Link>
             </Button>
+            <Button size="sm" variant="outline" asChild>
+              <Link to="/graph/$paperId" params={{ paperId: data.id }}>
+                <WaypointsIcon /> <span className="hidden @xl/main:inline">Graph</span>
+              </Link>
+            </Button>
             <Button
               size="sm"
               variant={preview.previewId === data.id ? "secondary" : "outline"}
@@ -149,7 +155,7 @@ function PaperPage() {
           </>
         }
       />
-      <div className="grid gap-4 p-4 pt-0 @3xl/main:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="p-4 pt-0">
         <Card>
           <CardHeader>
             <CardTitle>Details</CardTitle>
@@ -204,6 +210,27 @@ function PaperPage() {
                 data.sourceType
               )}
             </Field>
+            {data.files.map((file) => (
+              <Field key={file.id} label="File">
+                <div className="flex min-w-0 items-center gap-1">
+                  <span className="truncate">{file.fileName}</span>
+                  <span className="shrink-0 text-muted-foreground">· {formatBytes(file.size)}</span>
+                  <Button size="icon-xs" variant="ghost" asChild>
+                    <a href={`/api/files/${file.id}`} target="_blank" rel="noreferrer" title="Open">
+                      <ExternalLinkIcon />
+                    </a>
+                  </Button>
+                  <Button size="icon-xs" variant="ghost" asChild>
+                    <a href={`/api/files/${file.id}?download=1`} title="Download">
+                      <DownloadIcon />
+                    </a>
+                  </Button>
+                </div>
+              </Field>
+            ))}
+            <Field label="Tags">
+              <TagsField paperId={data.id} tagIds={data.tagIds} />
+            </Field>
             {data.venue && <Field label="Site / venue">{data.venue}</Field>}
             <Field label="Authors">
               {data.authors.length ? data.authors.map((a) => a.name).join(", ") : "—"}
@@ -217,40 +244,6 @@ function PaperPage() {
             </Field>
           </CardContent>
         </Card>
-        <div className="grid content-start gap-4">
-          <TagsCard paperId={data.id} tagIds={data.tagIds} />
-          <Card>
-            <CardHeader>
-              <CardTitle>Files</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-2">
-              {data.files.length === 0 && (
-                <p className="text-sm text-muted-foreground">No files attached.</p>
-              )}
-              {data.files.map((file) => (
-                <div
-                  key={file.id}
-                  className="flex min-w-0 items-center gap-2 rounded-lg border p-2 text-sm"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{file.fileName}</p>
-                    <p className="text-xs text-muted-foreground">{formatBytes(file.size)}</p>
-                  </div>
-                  <Button size="icon-sm" variant="ghost" asChild>
-                    <a href={`/api/files/${file.id}`} target="_blank" rel="noreferrer" title="Open">
-                      <ExternalLinkIcon />
-                    </a>
-                  </Button>
-                  <Button size="icon-sm" variant="ghost" asChild>
-                    <a href={`/api/files/${file.id}?download=1`} title="Download">
-                      <DownloadIcon />
-                    </a>
-                  </Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
       </div>
     </>
   );
@@ -265,7 +258,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function TagsCard({ paperId, tagIds }: { paperId: string; tagIds: string[] }) {
+function TagsField({ paperId, tagIds }: { paperId: string; tagIds: string[] }) {
   const queryClient = useQueryClient();
   const tags = useQuery(trpc.tag.list.queryOptions());
   const setTags = useMutation(
@@ -283,35 +276,30 @@ function TagsCard({ paperId, tagIds }: { paperId: string; tagIds: string[] }) {
     setTags.mutate({ id: paperId, tagIds: [...next] });
   }
 
+  if (tags.data?.length === 0) {
+    return (
+      <span className="text-muted-foreground">Create tags in the sidebar to label papers.</span>
+    );
+  }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Tags</CardTitle>
-        {tags.data?.length === 0 && (
-          <CardDescription>Create tags in the sidebar to organize your papers.</CardDescription>
-        )}
-      </CardHeader>
-      {Boolean(tags.data?.length) && (
-        <CardContent className="flex flex-wrap gap-2">
-          {tags.data?.map((t) => {
-            const active = selected.has(t.id);
-            return (
-              <Badge key={t.id} variant={active ? "default" : "outline"} asChild>
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  disabled={setTags.isPending}
-                  onClick={() => toggle(t.id)}
-                  className="cursor-pointer"
-                >
-                  {active && <CheckIcon />}
-                  {t.name}
-                </button>
-              </Badge>
-            );
-          })}
-        </CardContent>
-      )}
-    </Card>
+    <div className="flex flex-wrap gap-1.5">
+      {tags.data?.map((t) => {
+        const active = selected.has(t.id);
+        return (
+          <Badge key={t.id} variant={active ? "default" : "outline"} asChild>
+            <button
+              type="button"
+              aria-pressed={active}
+              disabled={setTags.isPending}
+              onClick={() => toggle(t.id)}
+              className="cursor-pointer"
+            >
+              {active && <CheckIcon />}
+              {t.name}
+            </button>
+          </Badge>
+        );
+      })}
+    </div>
   );
 }

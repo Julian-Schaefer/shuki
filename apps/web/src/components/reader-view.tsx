@@ -14,7 +14,11 @@ import { cn } from "@/lib/utils";
 
 export type TextHighlight = { id: string; start: number; end: number; quote: string };
 export type TextSelection = Omit<TextAnchor, "type">;
-export type ReaderViewHandle = { scrollTo: (highlight: TextHighlight) => void };
+export type ReaderViewHandle = {
+  scrollTo: (highlight: TextHighlight) => void;
+  /** Scrolls to and briefly marks `text` (chat sources). */
+  reveal: (text: string) => void;
+};
 
 function textOffset(root: Node, node: Node, offset: number): number {
   const range = document.createRange();
@@ -53,6 +57,31 @@ function locate(root: Node, highlight: TextHighlight): Range | null {
     : rangeFromOffsets(root, index, index + (highlight.end - highlight.start));
 }
 
+/** Whitespace-insensitive search, since indexed text and the DOM differ in spacing. */
+function findLoose(root: Node, text: string): Range | null {
+  const needle = text.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!needle) return null;
+  const positions: { node: Text; offset: number }[] = [];
+  let haystack = "";
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    for (let offset = 0; offset < node.data.length; offset++) {
+      const char = /\s/.test(node.data[offset] ?? "") ? " " : (node.data[offset] ?? "");
+      if (char === " " && haystack.endsWith(" ")) continue;
+      haystack += char.toLowerCase();
+      positions.push({ node, offset });
+    }
+  }
+  const index = haystack.indexOf(needle);
+  const start = positions[index];
+  const end = positions[index + needle.length - 1];
+  if (index < 0 || !start || !end) return null;
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset + 1);
+  return range;
+}
+
 /** `caretRangeFromPoint` for older Safari. */
 function caretAt(x: number, y: number): { node: Node; offset: number } | null {
   if ("caretPositionFromPoint" in document) {
@@ -72,6 +101,7 @@ export function ReaderView({
   highlights,
   activeHighlightId,
   onAnnotate,
+  onAsk,
   onHighlightClick,
   className,
   ref,
@@ -81,6 +111,7 @@ export function ReaderView({
   highlights?: TextHighlight[];
   activeHighlightId?: string | null;
   onAnnotate?: (selection: TextSelection) => void;
+  onAsk?: (quote: string) => void;
   onHighlightClick?: (id: string) => void;
   className?: string;
   ref?: Ref<ReaderViewHandle>;
@@ -88,6 +119,7 @@ export function ReaderView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const rangesRef = useRef(new Map<string, Range>());
+  const revealTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [pending, setPending] = useState<{
     data: TextSelection;
     top: number;
@@ -136,6 +168,17 @@ export function ReaderView({
         if (!container || !range) return;
         const offset = range.getBoundingClientRect().top - container.getBoundingClientRect().top;
         container.scrollTo({ top: container.scrollTop + offset - 96, behavior: "smooth" });
+      },
+      reveal: (text) => {
+        const container = scrollRef.current;
+        const range = contentRef.current ? findLoose(contentRef.current, text) : null;
+        if (!container || !range) return;
+        const offset = range.getBoundingClientRect().top - container.getBoundingClientRect().top;
+        container.scrollTo({ top: container.scrollTop + offset - 96, behavior: "smooth" });
+        if (!supportsHighlights()) return;
+        CSS.highlights.set("shuki-source", new Highlight(range));
+        clearTimeout(revealTimer.current);
+        revealTimer.current = setTimeout(() => CSS.highlights.delete("shuki-source"), 4000);
       },
     }),
     [],
@@ -215,6 +258,14 @@ export function ReaderView({
             document.getSelection()?.removeAllRanges();
             setPending(null);
           }}
+          onAsk={
+            onAsk &&
+            (() => {
+              onAsk(pending.data.quote);
+              document.getSelection()?.removeAllRanges();
+              setPending(null);
+            })
+          }
         />
       )}
     </div>

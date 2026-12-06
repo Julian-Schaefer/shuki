@@ -15,15 +15,21 @@ import {
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useDefaultLayout } from "react-resizable-panels";
 import { NotesPanel } from "@/components/notes-panel";
+import { type ChatState, PaperChat } from "@/components/paper-chat";
 import type { PdfHighlight, PdfViewerHandle } from "@/components/pdf-viewer";
 import { ReaderView, type ReaderViewHandle, type TextHighlight } from "@/components/reader-view";
 import { isBusy } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { sessionQuery } from "@/lib/auth-client";
 import { type Note, usePaperNotes } from "@/lib/notes";
 import { trpc } from "@/lib/trpc";
 import { useLocalStorage } from "@/lib/use-local-storage";
+import { cn } from "@/lib/utils";
+
+// Underline sits on the bar border instead of the default offset below the list.
+const readerTab = "h-full px-3 group-data-horizontal/tabs:after:bottom-[-1px]";
 
 const PdfViewer = lazy(() => import("@/components/pdf-viewer"));
 
@@ -53,10 +59,16 @@ function ReadingMode() {
   const { paperId } = Route.useParams();
   const router = useRouter();
   const canGoBack = useCanGoBack();
+  const info = useQuery(trpc.system.info.queryOptions());
+  const chatEnabled = info.data?.features.chat ?? false;
   const preview = useQuery({
     ...trpc.paper.preview.queryOptions({ id: paperId }),
-    refetchInterval: (query) =>
-      query.state.data && isBusy(query.state.data.status) ? 2000 : false,
+    refetchInterval: (query) => {
+      const current = query.state.data;
+      if (!current) return false;
+      const indexing = chatEnabled && !current.indexedAt && !current.indexError;
+      return isBusy(current.status) || indexing ? 2000 : false;
+    },
   });
   const notesApi = usePaperNotes(paperId);
   const [showNotes, setShowNotes] = useLocalStorage("shuki.reader.notes", "open", [
@@ -70,6 +82,8 @@ function ReadingMode() {
     storage: localStorage,
   });
   const fullscreen = useFullscreen();
+  const [tab, setTab] = useLocalStorage("shuki.reader.tab", "notes", ["notes", "chat"] as const);
+  const [askQuote, setAskQuote] = useState<{ text: string; nonce: number } | null>(null);
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
@@ -110,6 +124,7 @@ function ReadingMode() {
     setActiveId(id);
     if (focus) {
       if (!notesOpen) setShowNotes("open");
+      setTab("notes");
       setFocusRequest({ id, nonce: Date.now() });
     }
   };
@@ -122,6 +137,20 @@ function ReadingMode() {
       readerRef.current?.scrollTo({ id: note.id, ...anchor });
     }
   };
+
+  const ask = (text: string) => {
+    if (!notesOpen) setShowNotes("open");
+    setTab("chat");
+    setAskQuote({ text, nonce: Date.now() });
+  };
+
+  const chatState: ChatState = !chatEnabled
+    ? "disabled"
+    : data?.indexError
+      ? "error"
+      : data?.indexedAt
+        ? "ready"
+        : "indexing";
 
   const close = () =>
     canGoBack
@@ -148,6 +177,7 @@ function ReadingMode() {
           highlights={pdfHighlights}
           activeHighlightId={activeId}
           onHighlightClick={(id) => activate(id, true)}
+          onAsk={chatEnabled ? ask : undefined}
           onAnnotate={(selection) =>
             notesApi.create.mutate(
               { paperId, anchor: { type: "pdf", fileId: pdf.id, ...selection } },
@@ -167,6 +197,7 @@ function ReadingMode() {
         highlights={textHighlights}
         activeHighlightId={activeId}
         onHighlightClick={(id) => activate(id, true)}
+        onAsk={chatEnabled ? ask : undefined}
         onAnnotate={(selection) =>
           notesApi.create.mutate(
             { paperId, anchor: { type: "text", ...selection } },
@@ -191,7 +222,7 @@ function ReadingMode() {
   }
 
   return (
-    <div className="flex h-svh flex-col bg-background">
+    <div className="flex h-svh flex-col overflow-hidden bg-background">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
         <Button size="icon-sm" variant="ghost" onClick={close} title="Leave reading mode">
           <ArrowLeftIcon />
@@ -214,13 +245,10 @@ function ReadingMode() {
           size="sm"
           variant={notesOpen ? "secondary" : "ghost"}
           onClick={() => setShowNotes(notesOpen ? "closed" : "open")}
-          title={notesOpen ? "Hide notes" : "Show notes"}
+          title={notesOpen ? "Hide notes and chat" : "Show notes and chat"}
         >
           {notesOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
-          <span className="hidden sm:inline">Notes</span>
-          {notes && notes.length > 0 && (
-            <span className="text-xs tabular-nums text-muted-foreground">{notes.length}</span>
-          )}
+          <span className="hidden sm:inline">Notes & chat</span>
         </Button>
       </header>
       <ResizablePanelGroup
@@ -236,14 +264,49 @@ function ReadingMode() {
           <>
             <ResizableHandle withHandle />
             <ResizablePanel id="notes" defaultSize="30%" minSize={280} maxSize="50%">
-              <NotesPanel
-                paperId={paperId}
-                api={notesApi}
-                activeId={activeId}
-                focusRequest={focusRequest}
-                onActivate={activate}
-                onJump={jumpTo}
-              />
+              <div className="flex h-full min-w-0 flex-col">
+                <Tabs
+                  value={tab}
+                  onValueChange={(value) => setTab(value as typeof tab)}
+                  className="h-11 shrink-0 border-b px-1.5"
+                >
+                  <TabsList variant="line" className="gap-0 p-0 group-data-horizontal/tabs:h-full">
+                    <TabsTrigger value="notes" className={readerTab}>
+                      Notes
+                      {notes && notes.length > 0 && (
+                        <span className="tabular-nums opacity-60">{notes.length}</span>
+                      )}
+                    </TabsTrigger>
+                    <TabsTrigger value="chat" className={readerTab}>
+                      Chat
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+                {/* Both stay mounted so a streaming answer survives switching tabs. */}
+                <div className={cn("min-h-0 flex-1", tab !== "notes" && "hidden")}>
+                  <NotesPanel
+                    paperId={paperId}
+                    api={notesApi}
+                    activeId={activeId}
+                    focusRequest={focusRequest}
+                    onActivate={activate}
+                    onJump={jumpTo}
+                  />
+                </div>
+                <div className={cn("min-h-0 flex-1", tab !== "chat" && "hidden")}>
+                  <PaperChat
+                    paperId={paperId}
+                    state={chatState}
+                    indexError={data?.indexError}
+                    quote={askQuote}
+                    onSource={(source) =>
+                      pdf
+                        ? pdfRef.current?.reveal(source.page, source.quote)
+                        : readerRef.current?.reveal(source.quote)
+                    }
+                  />
+                </div>
+              </div>
             </ResizablePanel>
           </>
         )}

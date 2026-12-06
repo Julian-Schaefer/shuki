@@ -9,7 +9,9 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { dragSource } from "@/lib/drag";
 import type { FolderRow } from "@/lib/folders";
+import { usePaperClick } from "@/lib/preview";
 import type { RouterOutputs } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
@@ -71,6 +73,7 @@ export function PaperCard({
   actions: ReactNode;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const paperClick = usePaperClick();
   const isWebsite = paper.sourceType === "url";
   const Icon = isWebsite ? GlobeIcon : FileTextIcon;
   const site = paper.venue ?? hostname(paper.url);
@@ -116,7 +119,9 @@ export function PaperCard({
           to="/papers/$paperId"
           params={{ paperId: paper.id }}
           search={(prev) => ({ ...prev, preview: paper.id })}
-          className="line-clamp-2 text-sm leading-snug font-medium after:absolute after:inset-0 after:content-['']"
+          {...paperClick(paper.id)}
+          {...dragSource({ kind: "paper", id: paper.id, folderId: paper.folderId })}
+          className="line-clamp-2 text-sm leading-snug font-medium select-none after:absolute after:inset-0 after:content-['']"
           title={paper.title}
         >
           {paper.title}
@@ -150,6 +155,7 @@ export function FolderCard({ folder, actions }: { folder: FolderRow; actions: Re
       <Link
         to="/"
         search={{ folder: folder.id }}
+        {...dragSource({ kind: "folder", id: folder.id, parentId: folder.parentId })}
         className="min-w-0 flex-1 truncate pr-6 text-sm font-medium after:absolute after:inset-0 after:content-['']"
         title={folder.name}
       >

@@ -26,12 +26,10 @@ export function NotesPanel({
 
   return (
     <aside className="flex h-full min-w-0 flex-col bg-background">
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
-        <MessageSquareTextIcon className="size-4 text-muted-foreground" />
-        <span className="text-sm font-medium">Notes</span>
-        {notes.length > 0 && (
-          <span className="text-xs text-muted-foreground tabular-nums">{notes.length}</span>
-        )}
+      <header className="flex h-10 shrink-0 items-center gap-2 border-b px-3">
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {notes.length === 1 ? "1 note" : `${notes.length} notes`}
+        </span>
         <Button
           size="sm"
           variant="ghost"

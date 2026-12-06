@@ -9,6 +9,7 @@ import {
   ListIcon,
   MoreHorizontalIcon,
 } from "lucide-react";
+import type { MouseEvent } from "react";
 import { z } from "zod";
 import { FolderActionsMenuItems } from "@/components/folder-actions";
 import { FolderDialog, useFolderDialog } from "@/components/folder-dialogs";
@@ -33,8 +34,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { dragSource } from "@/lib/drag";
 import { type FolderRow, folderPath, foldersQuery } from "@/lib/folders";
-import { usePreview } from "@/lib/preview";
+import { usePaperClick, usePreview } from "@/lib/preview";
 import { trpc } from "@/lib/trpc";
 import { useLocalStorage } from "@/lib/use-local-storage";
 
@@ -59,6 +61,7 @@ function LibraryPage() {
   const dialog = useFolderDialog();
   const navigate = Route.useNavigate();
   const { previewId } = usePreview();
+  const paperClick = usePaperClick();
   const [layout, setLayout] = useLocalStorage("shuki.library.layout", "list", LAYOUTS);
 
   const folders = useQuery(foldersQuery());
@@ -228,13 +231,20 @@ function LibraryPage() {
                 />
               ))}
               {papers.data?.map((paper) => (
-                <TableRow key={paper.id}>
+                <TableRow
+                  key={paper.id}
+                  data-state={previewId === paper.id ? "selected" : undefined}
+                  className="cursor-pointer select-none"
+                  {...rowClick(paperClick(paper.id))}
+                  {...dragSource({ kind: "paper", id: paper.id, folderId: paper.folderId })}
+                >
                   <TableCell className="max-w-0 truncate font-medium">
                     <Link
                       to="/papers/$paperId"
                       params={{ paperId: paper.id }}
                       search={(prev) => ({ ...prev, preview: paper.id })}
-                      className="inline-flex max-w-full items-center gap-2 hover:underline"
+                      className="inline-flex max-w-full items-center gap-2"
+                      data-paper-link
                     >
                       {paper.sourceType === "url" ? (
                         <GlobeIcon className="size-4 shrink-0 text-muted-foreground" />
@@ -294,6 +304,22 @@ function LibraryPage() {
       />
     </>
   );
+}
+
+/** Row-wide clicks, except on the row's own controls (folder link, actions menu). */
+function rowClick(handlers: ReturnType<ReturnType<typeof usePaperClick>>) {
+  const fromControl = (event: MouseEvent) =>
+    (event.target as Element).closest(
+      "button, [role=menu], [role=menuitem], a:not([data-paper-link])",
+    );
+  return {
+    onClick: (event: MouseEvent) => {
+      if (!fromControl(event)) handlers.onClick(event);
+    },
+    onDoubleClick: (event: MouseEvent) => {
+      if (!fromControl(event)) handlers.onDoubleClick(event);
+    },
+  };
 }
 
 function FolderTableRow({

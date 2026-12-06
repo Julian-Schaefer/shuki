@@ -31,15 +31,25 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { buildFolderTree, type FolderNode, folderPath, foldersQuery } from "@/lib/folders";
+import { dragSource, useDropTarget } from "@/lib/drag";
+import {
+  buildFolderTree,
+  type FolderNode,
+  type FolderRow,
+  folderPath,
+  foldersQuery,
+} from "@/lib/folders";
 import { type RouterOutputs, trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
 type LibrarySearch = { view?: string; tag?: string; folder?: string };
 type PaperItem = RouterOutputs["paper"]["list"][number];
 
+const dropHighlight = "bg-sidebar-accent ring-1 ring-sidebar-ring";
+
 type TreeContext = {
   dialog: ReturnType<typeof useFolderDialog>;
+  folders: FolderRow[];
   papersByFolder: Map<string | null, PaperItem[]>;
   /** Expanded to reveal the current folder or paper. */
   expandIds: Set<string>;
@@ -71,6 +81,7 @@ export function NavLibrary() {
   const activePaperFolder = papers.data?.find((p) => p.id === activePaperId)?.folderId;
   const ctx: TreeContext = {
     dialog,
+    folders: rows,
     papersByFolder,
     expandIds: new Set(
       folderPath(rows, activePaperId ? activePaperFolder : search.folder).map((f) => f.id),
@@ -83,11 +94,18 @@ export function NavLibrary() {
   useEffect(() => {
     if (onLibrary) setOpen(true);
   }, [onLibrary]);
+  const rootDrop = useDropTarget(null, rows);
 
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen} className="group/collapsible">
       <SidebarMenuItem>
-        <SidebarMenuButton asChild tooltip="Library" isActive={isRoot}>
+        <SidebarMenuButton
+          asChild
+          tooltip="Library"
+          isActive={isRoot}
+          className={cn(rootDrop.isOver && dropHighlight)}
+          {...rootDrop.dropProps}
+        >
           <Link to="/">
             <LibraryIcon />
             <span>Library</span>
@@ -144,6 +162,7 @@ function FolderTreeItem({ node, ctx }: { node: FolderNode; ctx: TreeContext }) {
     if (shouldExpand) setOpen(true);
   }, [shouldExpand]);
 
+  const drop = useDropTarget(node.id, ctx.folders, { onHover: () => setOpen(true) });
   const Icon = open && hasChildren ? FolderOpenIcon : FolderIcon;
 
   return (
@@ -152,7 +171,9 @@ function FolderTreeItem({ node, ctx }: { node: FolderNode; ctx: TreeContext }) {
         <SidebarMenuSubButton
           asChild
           isActive={ctx.activeFolderId === node.id}
-          className="peer/folder pr-7 pl-6"
+          className={cn("peer/folder pr-7 pl-6", drop.isOver && dropHighlight)}
+          {...dragSource({ kind: "folder", id: node.id, parentId: node.parentId })}
+          {...drop.dropProps}
         >
           <Link to="/" search={{ folder: node.id }}>
             <Icon />
@@ -230,6 +251,7 @@ function PaperTreeItem({ paper, ctx }: { paper: PaperItem; ctx: TreeContext }) {
         asChild
         isActive={ctx.activePaperId === paper.id}
         className="peer/paper pr-7 pl-6"
+        {...dragSource({ kind: "paper", id: paper.id, folderId: paper.folderId })}
       >
         <Link
           to="/papers/$paperId"

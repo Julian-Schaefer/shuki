@@ -45,7 +45,11 @@ type FindStatus = { current: number; total: number; notFound: boolean };
 
 export type PdfHighlight = { id: string; page: number; rects: NoteRect[] };
 export type PdfSelection = { page: number; rects: NoteRect[]; quote: string };
-export type PdfViewerHandle = { scrollTo: (page: number, y: number) => void };
+export type PdfViewerHandle = {
+  scrollTo: (page: number, y: number) => void;
+  /** Shows a page and marks the first match of `text` on it (chat sources). */
+  reveal: (page: number | null, text: string) => void;
+};
 
 /** Content box of a page, shared by canvas, text layer and highlights. */
 function pageBox(page: HTMLElement) {
@@ -169,6 +173,7 @@ export default function PdfViewer({
   highlights,
   activeHighlightId,
   onAnnotate,
+  onAsk,
   onHighlightClick,
   ref,
 }: {
@@ -177,6 +182,7 @@ export default function PdfViewer({
   highlights?: PdfHighlight[];
   activeHighlightId?: string | null;
   onAnnotate?: (selection: PdfSelection) => void;
+  onAsk?: (quote: string) => void;
   onHighlightClick?: (id: string) => void;
   ref?: Ref<PdfViewerHandle>;
 }) {
@@ -315,6 +321,22 @@ export default function PdfViewer({
           behavior: "smooth",
         });
       },
+      reveal: (pageNumber, text) => {
+        const viewer = pdfViewer.current;
+        if (!viewer) return;
+        if (pageNumber) viewer.currentPageNumber = pageNumber;
+        const words = text.split(/\s+/).slice(0, 8).join(" ");
+        eventBus.current?.dispatch("find", {
+          source: null,
+          type: "",
+          query: words,
+          caseSensitive: false,
+          entireWord: false,
+          highlightAll: true,
+          findPrevious: false,
+          matchDiacritics: false,
+        });
+      },
     }),
     [],
   );
@@ -400,7 +422,7 @@ export default function PdfViewer({
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: captures Ctrl+F for the viewer
     <div className="@container/pdf flex h-full min-w-0 flex-col" onKeyDown={onKeyDown}>
-      <div className="flex shrink-0 items-center gap-0.5 overflow-hidden border-b px-1.5 py-1.5">
+      <div className="flex h-11 shrink-0 items-center gap-0.5 overflow-hidden border-b px-1.5">
         <Button
           size="icon-sm"
           variant="ghost"
@@ -571,6 +593,14 @@ export default function PdfViewer({
                 document.getSelection()?.removeAllRanges();
                 setPendingSelection(null);
               }}
+              onAsk={
+                onAsk &&
+                (() => {
+                  onAsk(pendingSelection.data.quote);
+                  document.getSelection()?.removeAllRanges();
+                  setPendingSelection(null);
+                })
+              }
             />
           )}
         </div>

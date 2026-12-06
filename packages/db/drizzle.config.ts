@@ -12,6 +12,6 @@ export default defineConfig({
   out: "./drizzle",
   casing: "snake_case",
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgres://shuki:shuki@localhost:5432/shuki",
+    url: process.env.DATABASE_URL ?? "postgres://shuki:shuki@localhost:54329/shuki",
   },
 });

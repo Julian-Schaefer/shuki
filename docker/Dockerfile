@@ -18,13 +18,15 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/server/package.json apps/server/
 COPY apps/worker/package.json apps/worker/
 COPY apps/web/package.json apps/web/
+COPY packages/ai/package.json packages/ai/
+COPY packages/scholar/package.json packages/scholar/
 COPY packages/config/package.json packages/config/
 COPY packages/db/package.json packages/db/
 COPY packages/jobs/package.json packages/jobs/
 COPY packages/storage/package.json packages/storage/
 COPY packages/tsconfig/package.json packages/tsconfig/
-RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+# No cache mount: Railway rejects cache ids that aren't prefixed with its service id.
+RUN pnpm install --frozen-lockfile
 
 COPY . .
 RUN pnpm turbo run build --filter=@shuki/server --filter=@shuki/worker --filter=@shuki/web

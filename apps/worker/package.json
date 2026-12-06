@@ -13,10 +13,12 @@
   },
   "dependencies": {
     "@mozilla/readability": "0.6.0",
+    "@shuki/ai": "workspace:*",
     "@shuki/config": "workspace:*",
     "@shuki/db": "workspace:*",
     "@shuki/jobs": "workspace:*",
     "@shuki/storage": "workspace:*",
+    "ai": "7.0.179",
     "linkedom": "0.18.15",
     "mupdf": "1.28.6",
     "sanitize-html": "2.18.2"

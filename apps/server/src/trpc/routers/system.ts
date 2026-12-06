@@ -14,6 +14,8 @@ export const systemRouter = router({
       registrationOpen: !hasUsers || ctx.env.ALLOW_REGISTRATION,
       features: {
         ai: isAiEnabled(ctx.env),
+        chat: Boolean(ctx.ai?.chatModel && ctx.ai.embeddingModel),
+        discovery: Boolean(ctx.openalex),
       },
     };
   }),

@@ -17,6 +17,9 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+  --color-graph-reference: var(--graph-reference);
+  --color-graph-citation: var(--graph-citation);
+  --color-graph-related: var(--graph-related);
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -82,6 +85,9 @@
   --sidebar-accent-foreground: oklch(0.214 0.009 43.1);
   --sidebar-border: oklch(0.922 0.005 34.3);
   --sidebar-ring: oklch(0.714 0.014 41.2);
+  --graph-reference: oklch(0.6 0.14 250);
+  --graph-citation: oklch(0.68 0.15 55);
+  --graph-related: oklch(0.62 0.13 160);
 }
 
 .dark {
@@ -116,6 +122,9 @@
   --sidebar-accent-foreground: oklch(0.986 0.002 67.8);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.547 0.021 43.1);
+  --graph-reference: oklch(0.7 0.13 250);
+  --graph-citation: oklch(0.76 0.14 60);
+  --graph-related: oklch(0.72 0.13 160);
 }
 
 @layer base {
@@ -238,4 +247,46 @@
 }
 .dark ::highlight(shuki-note-active) {
   background-color: rgb(250 204 21 / 0.45);
+}
+::highlight(shuki-source) {
+  background-color: rgb(59 130 246 / 0.25);
+}
+
+@layer components {
+  .chat-markdown {
+    @apply leading-relaxed;
+  }
+  .chat-markdown :where(p, ul, ol, pre, blockquote) {
+    @apply my-2 first:mt-0 last:mb-0;
+  }
+  .chat-markdown :where(ul) {
+    @apply list-disc pl-5;
+  }
+  .chat-markdown :where(ol) {
+    @apply list-decimal pl-5;
+  }
+  .chat-markdown :where(h1, h2, h3, h4) {
+    @apply mt-3 mb-1 font-semibold;
+  }
+  .chat-markdown :where(code) {
+    @apply rounded bg-muted px-1 text-[0.85em];
+  }
+  .chat-markdown :where(pre) {
+    @apply overflow-x-auto rounded bg-muted p-2;
+  }
+  .chat-markdown :where(blockquote) {
+    @apply border-l-2 pl-3 text-muted-foreground;
+  }
+}
+
+@layer components {
+  .chat-markdown :where(table) {
+    @apply my-2 block overflow-x-auto text-xs;
+  }
+  .chat-markdown :where(th, td) {
+    @apply border px-2 py-1 text-left align-top;
+  }
+  .chat-markdown .katex-display {
+    @apply overflow-x-auto overflow-y-hidden py-1;
+  }
 }
