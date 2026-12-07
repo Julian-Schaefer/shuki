@@ -14,9 +14,9 @@ import { z } from "zod";
 import { FolderActionsMenuItems } from "@/components/folder-actions";
 import { FolderDialog, useFolderDialog } from "@/components/folder-dialogs";
 import { FolderCard, PaperCard } from "@/components/library-cards";
-import { MoveToFolderSubmenu, useMovePapers } from "@/components/move-to-folder-menu";
 import { NewPaperDialog } from "@/components/new-paper-dialog";
 import { type Crumb, PageHeader } from "@/components/page-header";
+import { PaperActionsMenuItems } from "@/components/paper-actions";
 import { isBusy, StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -202,7 +202,7 @@ function LibraryPage() {
                     active={previewId === paper.id}
                     showFolder={!isExplorer}
                     folderName={paper.folderId ? folderNames.get(paper.folderId) : undefined}
-                    actions={<PaperMoveItems paperId={paper.id} folderId={paper.folderId} />}
+                    actions={<PaperActionsMenuItems paper={paper} />}
                   />
                 ))}
               </div>
@@ -285,7 +285,7 @@ function LibraryPage() {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-fit">
-                        <PaperMoveItems paperId={paper.id} folderId={paper.folderId} />
+                        <PaperActionsMenuItems paper={paper} />
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -363,15 +363,5 @@ function FolderTableRow({
         </DropdownMenu>
       </TableCell>
     </TableRow>
-  );
-}
-
-function PaperMoveItems({ paperId, folderId }: { paperId: string; folderId: string | null }) {
-  const move = useMovePapers();
-  return (
-    <MoveToFolderSubmenu
-      currentFolderId={folderId}
-      onSelect={(target) => move.mutate({ ids: [paperId], folderId: target })}
-    />
   );
 }

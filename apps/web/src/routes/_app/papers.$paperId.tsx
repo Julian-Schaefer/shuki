@@ -14,8 +14,10 @@ import {
   WaypointsIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/confirm-dialog";
 import { MoveToFolderSubmenu, useMovePapers } from "@/components/move-to-folder-menu";
 import { type Crumb, PageHeader } from "@/components/page-header";
+import { confirmPaperDelete, leaveDeletedPaper } from "@/components/paper-actions";
 import { isBusy, StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +53,7 @@ function PaperPage() {
   const folders = useQuery(foldersQuery());
   const preview = usePreview();
   const move = useMovePapers();
+  const confirm = useConfirm();
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: trpc.paper.pathKey() });
 
@@ -65,7 +68,7 @@ function PaperPage() {
       onSuccess: async () => {
         await invalidate();
         toast.success("Paper deleted");
-        await navigate({ to: "/" });
+        await leaveDeletedPaper(navigate, paperId);
       },
       onError: (error) => toast.error(error.message),
     }),
@@ -142,8 +145,8 @@ function PaperPage() {
                 <DropdownMenuItem
                   variant="destructive"
                   disabled={remove.isPending}
-                  onSelect={() => {
-                    if (confirm(`Delete "${data.title}"? This cannot be undone.`)) {
+                  onSelect={async () => {
+                    if (await confirmPaperDelete(confirm, data.title)) {
                       remove.mutate({ id: data.id });
                     }
                   }}

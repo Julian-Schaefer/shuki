@@ -14,7 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { FolderActionsMenuItems } from "@/components/folder-actions";
 import { FolderDialog, useFolderDialog } from "@/components/folder-dialogs";
-import { MoveToFolderSubmenu, useMovePapers } from "@/components/move-to-folder-menu";
+import { PaperActionsMenuItems } from "@/components/paper-actions";
 import { isBusy } from "@/components/status-badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -238,7 +238,6 @@ function FolderTreeItem({ node, ctx }: { node: FolderNode; ctx: TreeContext }) {
 
 function PaperTreeItem({ paper, ctx }: { paper: PaperItem; ctx: TreeContext }) {
   const { isMobile } = useSidebar();
-  const move = useMovePapers();
   const Icon = isBusy(paper.status)
     ? Loader2Icon
     : paper.sourceType === "url"
@@ -281,10 +280,7 @@ function PaperTreeItem({ paper, ctx }: { paper: PaperItem; ctx: TreeContext }) {
           side={isMobile ? "bottom" : "right"}
           align={isMobile ? "end" : "start"}
         >
-          <MoveToFolderSubmenu
-            currentFolderId={paper.folderId}
-            onSelect={(folderId) => move.mutate({ ids: [paper.id], folderId })}
-          />
+          <PaperActionsMenuItems paper={paper} />
         </DropdownMenuContent>
       </DropdownMenu>
     </SidebarMenuSubItem>
