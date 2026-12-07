@@ -86,7 +86,12 @@ it("traces a chat request as one nested trace", async () => {
 
   await embedTexts(ai, ["Indexed paper text"], "document");
 
-  const trace = { userId: "user-1", sessionId: "paper-1", traceName: "paper-chat" };
+  const trace = {
+    userId: "user-1",
+    sessionId: "first-message-1",
+    traceName: "paper-chat",
+    metadata: { paperId: "paper-1" },
+  };
   await withTraceAttributes(trace, () =>
     startActiveObservation(
       "paper-chat",
@@ -123,12 +128,16 @@ it("traces a chat request as one nested trace", async () => {
   expect(byName("paper-chat")).toMatchObject({
     "langfuse.observation.type": "chain",
     "user.id": "user-1",
-    "session.id": "paper-1",
+    "session.id": "first-message-1",
     "langfuse.observation.input": "The question",
     "langfuse.observation.output": "The answer",
   });
   expect(byName("retrieve-passages")).toMatchObject({ "langfuse.observation.type": "retriever" });
   const chat = spans.find((span) => span.attributes["gen_ai.operation.name"] === "chat");
+  expect(chat?.attributes).toMatchObject({
+    "session.id": "first-message-1",
+    "langfuse.trace.metadata.paperId": JSON.stringify("paper-1"),
+  });
   expect(chat?.attributes["gen_ai.system_instructions"]).toContain("Retrieved paper text");
   expect(langfuse.raw()).not.toContain("Indexed paper text");
 });

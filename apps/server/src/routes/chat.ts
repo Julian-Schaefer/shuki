@@ -110,7 +110,22 @@ export const chatRoutes = new Hono<AppEnv>().post("/papers/:paperId/chat", async
     .where(eq(paperChunk.paperId, paperId));
   if (!total) throw new HTTPException(409, { message: "This paper is not indexed yet" });
 
-  const trace = { userId: user.id, sessionId: paperId, traceName: "paper-chat" };
+  const history = (
+    await db
+      .select({ id: chatMessage.id, role: chatMessage.role, parts: chatMessage.parts })
+      .from(chatMessage)
+      .where(and(eq(chatMessage.paperId, paperId), eq(chatMessage.userId, user.id)))
+      .orderBy(asc(chatMessage.createdAt))
+  ).map((message) => message as ChatMessage);
+  const messages = [...history, userMessage];
+
+  const trace = {
+    userId: user.id,
+    // "New chat" deletes the history, so the first message identifies one conversation.
+    sessionId: messages[0]?.id ?? userMessage.id,
+    traceName: "paper-chat",
+    metadata: { paperId },
+  };
   return withTraceAttributes(trace, () =>
     startActiveObservation(
       "paper-chat",
@@ -134,15 +149,6 @@ export const chatRoutes = new Hono<AppEnv>().post("/papers/:paperId/chat", async
                 `[${i + 1}]${chunk.page ? ` (page ${chunk.page})` : ""}\n${chunk.content}`,
             ),
           ].join("\n");
-
-          const history = (
-            await db
-              .select({ id: chatMessage.id, role: chatMessage.role, parts: chatMessage.parts })
-              .from(chatMessage)
-              .where(and(eq(chatMessage.paperId, paperId), eq(chatMessage.userId, user.id)))
-              .orderBy(asc(chatMessage.createdAt))
-          ).map((message) => message as ChatMessage);
-          const messages = [...history, userMessage];
 
           const stream = createUIMessageStream<ChatMessage>({
             originalMessages: messages,
