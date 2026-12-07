@@ -44,6 +44,10 @@ export const serverEnvSchema = commonSchema
     /** Paper graph via OpenAlex; sends titles and DOIs to api.openalex.org. */
     DISCOVERY_ENABLED: booleanString.default(true),
     OPENALEX_API_KEY: z.string().optional(),
+    /** Traces the paper chat, prompts with paper excerpts included, to Langfuse. */
+    LANGFUSE_PUBLIC_KEY: z.string().optional(),
+    LANGFUSE_SECRET_KEY: z.string().optional(),
+    LANGFUSE_BASE_URL: z.url().optional(),
   });
 
 export const workerEnvSchema = commonSchema

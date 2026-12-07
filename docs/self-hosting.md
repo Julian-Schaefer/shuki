@@ -147,6 +147,7 @@ Without a key, OpenAlex grants a small shared daily budget per IP address, which
 | `CLIPPER_ALLOW_PRIVATE_NETWORKS`                                   | `false`                 | Allow saving websites from private/internal networks (keep off on shared instances) |
 | `WORKER_CONCURRENCY`                                               | `2`                     | Jobs processed in parallel per worker                                               |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_EMBEDDING_MODEL`, `AI_CHAT_MODEL` | –                       | Optional AI provider                                                                |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`  | –                       | Optional Langfuse tracing of the paper chat (sends prompts with paper excerpts)     |
 | `DISCOVERY_ENABLED`                                                | `true`                  | Paper graph via OpenAlex                                                            |
 | `OPENALEX_API_KEY`                                                 | –                       | Optional OpenAlex key for a larger daily budget                                     |
 | `LOG_LEVEL`                                                        | `info`                  | `debug`, `info`, `warn`, `error`                                                    |

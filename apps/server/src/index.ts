@@ -1,10 +1,13 @@
 import { serve } from "@hono/node-server";
+import { startTracing } from "@shuki/ai";
 import { ensureQueues } from "@shuki/jobs";
 import { createApp } from "./app";
 import { createAuth } from "./auth";
 import { createServices } from "./services";
 
 const services = createServices();
+const tracing = startTracing(services.env);
+if (tracing) console.log("Tracing AI calls to Langfuse");
 const auth = createAuth(services);
 
 console.log("Checking object storage…");
@@ -27,6 +30,7 @@ async function shutdown(signal: string) {
   server.close();
   await services.boss.stop({ graceful: true, timeout: 10_000 });
   await services.db.$client.end();
+  await tracing?.shutdown();
   process.exit(0);
 }
 

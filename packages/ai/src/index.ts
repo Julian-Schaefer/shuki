@@ -8,6 +8,7 @@ import {
 } from "ai";
 
 export * from "./chunk";
+export * from "./tracing";
 
 type AiEnv = {
   AI_BASE_URL?: string;
@@ -60,6 +61,8 @@ export async function embedTexts(
     const { embeddings: batch } = await embedMany({
       model: ai.embeddingModel,
       values: texts.slice(start, start + batchSize).map((text) => prefix + text),
+      // Indexing a paper takes dozens of batches, which would bury the chat traces.
+      telemetry: kind === "document" ? { isEnabled: false } : { functionId: "embed-query" },
     });
     embeddings.push(...batch);
   }
