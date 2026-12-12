@@ -19,7 +19,7 @@ export function leaveDeletedPaper(navigate: ReturnType<typeof useNavigate>, pape
 export function confirmPaperDelete(confirm: ReturnType<typeof useConfirm>, title: string) {
   return confirm({
     title: "Delete paper?",
-    description: `"${title}" and its files will be deleted. Your notes are kept. This cannot be undone.`,
+    description: `"${title}" will be deleted with its files and scratchpad. Your notes are kept. This cannot be undone.`,
     confirmLabel: "Delete",
     destructive: true,
   });

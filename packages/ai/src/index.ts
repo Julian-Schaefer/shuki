@@ -8,6 +8,7 @@ import {
 } from "ai";
 
 export * from "./chunk";
+export * from "./metadata";
 export * from "./tracing";
 
 type AiEnv = {

@@ -7,6 +7,7 @@ import { extractArticle } from "../lib/extract-article";
 import { fetchPage, PermanentFetchError } from "../lib/fetch-page";
 import { localizeImages } from "../lib/localize-images";
 import { markProcessing, recordFailure } from "../lib/paper-status";
+import { identifyPdf, type PdfMetadata } from "../lib/pdf-title";
 import { tryGenerateThumbnail } from "../lib/thumbnail";
 import { enqueueIndex } from "./paper-index";
 
@@ -51,11 +52,16 @@ export const createClipUrlHandler =
           sha256: createHash("sha256").update(page.body).digest("hex"),
         });
         await tryGenerateThumbnail(ctx, paperId);
+        const metadata = replaceTitle
+          ? await identifyPdf(ctx.ai, page.body).catch((): PdfMetadata => ({}))
+          : {};
         await db
           .update(paper)
           .set({
             sourceType: "pdf",
-            title: replaceTitle ? fileName.replace(/\.pdf$/i, "") : undefined,
+            title: replaceTitle ? (metadata.title ?? fileName.replace(/\.pdf$/i, "")) : undefined,
+            authors: current.authors.length ? undefined : metadata.authors,
+            year: current.year ?? metadata.year,
             status: "ready",
             error: null,
           })

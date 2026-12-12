@@ -2,26 +2,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, linkOptions, useNavigate } from "@tanstack/react-router";
 import {
   BookOpenIcon,
-  CheckIcon,
-  DownloadIcon,
-  ExternalLinkIcon,
-  FolderIcon,
-  GlobeIcon,
   MoreHorizontalIcon,
   PanelRightIcon,
   RotateCwIcon,
   Trash2Icon,
   WaypointsIcon,
 } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/confirm-dialog";
-import { MoveToFolderSubmenu, useMovePapers } from "@/components/move-to-folder-menu";
 import { type Crumb, PageHeader } from "@/components/page-header";
 import { confirmPaperDelete, leaveDeletedPaper } from "@/components/paper-actions";
-import { isBusy, StatusBadge } from "@/components/status-badge";
-import { Badge } from "@/components/ui/badge";
+import { PaperProperties } from "@/components/paper-properties";
+import type { SaveStatus } from "@/components/scratchpad-editor";
+import { isBusy } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,11 +24,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { folderPath, foldersQuery } from "@/lib/folders";
 import { usePreview } from "@/lib/preview";
 import { trpc } from "@/lib/trpc";
-import { formatBytes } from "@/lib/upload";
+
+// The editor is large – only load it on the paper page.
+const ScratchpadEditor = lazy(() => import("@/components/scratchpad-editor"));
 
 export const Route = createFileRoute("/_app/papers/$paperId")({
   component: PaperPage,
@@ -52,8 +50,16 @@ function PaperPage() {
 
   const folders = useQuery(foldersQuery());
   const preview = usePreview();
-  const move = useMovePapers();
   const confirm = useConfirm();
+  const [saved, setSaved] = useState<{ paperId: string; status: SaveStatus }>();
+
+  // Opens the preview once per paper; closing it is respected until the next paper.
+  const previewOpenedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (previewOpenedFor.current === paperId) return;
+    previewOpenedFor.current = paperId;
+    if (!preview.previewId) void preview.open(paperId, { replace: true });
+  }, [paperId, preview]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: trpc.paper.pathKey() });
 
@@ -158,151 +164,27 @@ function PaperPage() {
           </>
         }
       />
-      <div className="p-4 pt-0">
-        <Card>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-3 text-sm">
-            <Field label="Status">
-              <StatusBadge status={data.status} />
-              {data.error && <span className="ml-2 text-destructive">{data.error}</span>}
-            </Field>
-            <Field label="Folder">
-              <div className="flex items-center gap-2">
-                {path.length ? (
-                  <Link
-                    to="/"
-                    search={{ folder: data.folderId ?? undefined }}
-                    className="inline-flex min-w-0 items-center gap-1.5 hover:underline"
-                  >
-                    <FolderIcon className="size-3.5 shrink-0" />
-                    <span className="truncate">{path.map((f) => f.name).join(" / ")}</span>
-                  </Link>
-                ) : (
-                  <span className="text-muted-foreground">Library root</span>
-                )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="icon-xs" variant="ghost">
-                      <MoreHorizontalIcon />
-                      <span className="sr-only">Move paper</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-fit">
-                    <MoveToFolderSubmenu
-                      currentFolderId={data.folderId}
-                      onSelect={(folderId) => move.mutate({ ids: [data.id], folderId })}
-                    />
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </Field>
-            <Field label="Source">
-              {data.url ? (
-                <a
-                  href={data.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex max-w-full items-center gap-1.5 hover:underline"
-                >
-                  <GlobeIcon className="size-3.5 shrink-0" />
-                  <span className="truncate">{data.url}</span>
-                </a>
-              ) : (
-                data.sourceType
-              )}
-            </Field>
-            {data.files.map((file) => (
-              <Field key={file.id} label="File">
-                <div className="flex min-w-0 items-center gap-1">
-                  <span className="truncate">{file.fileName}</span>
-                  <span className="shrink-0 text-muted-foreground">· {formatBytes(file.size)}</span>
-                  <Button size="icon-xs" variant="ghost" asChild>
-                    <a href={`/api/files/${file.id}`} target="_blank" rel="noreferrer" title="Open">
-                      <ExternalLinkIcon />
-                    </a>
-                  </Button>
-                  <Button size="icon-xs" variant="ghost" asChild>
-                    <a href={`/api/files/${file.id}?download=1`} title="Download">
-                      <DownloadIcon />
-                    </a>
-                  </Button>
-                </div>
-              </Field>
-            ))}
-            <Field label="Tags">
-              <TagsField paperId={data.id} tagIds={data.tagIds} />
-            </Field>
-            {data.venue && <Field label="Site / venue">{data.venue}</Field>}
-            <Field label="Authors">
-              {data.authors.length ? data.authors.map((a) => a.name).join(", ") : "—"}
-            </Field>
-            <Field label="Year">{data.year ?? "—"}</Field>
-            <Field label="DOI">{data.doi ?? "—"}</Field>
-            <Field label="Abstract">
-              <span className="text-muted-foreground">
-                {data.abstract ?? "Metadata enrichment will fill this in a later version."}
-              </span>
-            </Field>
-          </CardContent>
-        </Card>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 pt-4 pb-24 @xl/main:px-14">
+        <h1 className="font-heading text-3xl leading-tight font-bold tracking-tight break-words">
+          {data.title}
+        </h1>
+        <PaperProperties paper={data} />
+        <div className="flex h-4 items-center gap-3">
+          <Separator className="flex-1" />
+          {saved?.paperId === data.id && saved.status !== "idle" && (
+            <span className="text-xs text-muted-foreground">
+              {saved.status === "saving" ? "Saving…" : "Saved"}
+            </span>
+          )}
+        </div>
+        <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+          <ScratchpadEditor
+            key={data.id}
+            paperId={data.id}
+            onStatusChange={(status) => setSaved({ paperId: data.id, status })}
+          />
+        </Suspense>
       </div>
     </>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-2 break-words">
-      <span className="text-muted-foreground">{label}</span>
-      <div>{children}</div>
-    </div>
-  );
-}
-
-function TagsField({ paperId, tagIds }: { paperId: string; tagIds: string[] }) {
-  const queryClient = useQueryClient();
-  const tags = useQuery(trpc.tag.list.queryOptions());
-  const setTags = useMutation(
-    trpc.paper.setTags.mutationOptions({
-      onSuccess: () => queryClient.invalidateQueries({ queryKey: trpc.paper.pathKey() }),
-      onError: (error) => toast.error(error.message),
-    }),
-  );
-  const selected = new Set(tagIds);
-
-  function toggle(id: string) {
-    const next = new Set(selected);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setTags.mutate({ id: paperId, tagIds: [...next] });
-  }
-
-  if (tags.data?.length === 0) {
-    return (
-      <span className="text-muted-foreground">Create tags in the sidebar to label papers.</span>
-    );
-  }
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {tags.data?.map((t) => {
-        const active = selected.has(t.id);
-        return (
-          <Badge key={t.id} variant={active ? "default" : "outline"} asChild>
-            <button
-              type="button"
-              aria-pressed={active}
-              disabled={setTags.isPending}
-              onClick={() => toggle(t.id)}
-              className="cursor-pointer"
-            >
-              {active && <CheckIcon />}
-              {t.name}
-            </button>
-          </Badge>
-        );
-      })}
-    </div>
   );
 }

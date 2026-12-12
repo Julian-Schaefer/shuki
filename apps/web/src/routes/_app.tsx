@@ -46,7 +46,7 @@ function AppLayout() {
           {preview && (
             <>
               <ResizableHandle withHandle />
-              <ResizablePanel id="preview" defaultSize="45%" minSize={320} maxSize="75%">
+              <ResizablePanel id="preview" defaultSize="55%" minSize={320} maxSize="75%">
                 <PreviewPanel paperId={preview} />
               </ResizablePanel>
             </>

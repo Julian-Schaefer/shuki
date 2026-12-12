@@ -14,7 +14,7 @@ const defineQueue = <S extends z.ZodType>(definition: QueueDefinition<S>) => def
 /** Shared by server (enqueue) and worker (consume) so payloads stay typed and validated. */
 export const queues = {
   "paper.process": defineQueue({
-    schema: z.object({ paperId: z.uuid() }),
+    schema: z.object({ paperId: z.uuid(), replaceTitle: z.boolean().default(false) }),
     options: { retryLimit: 3, retryDelay: 10, retryBackoff: true, expireInSeconds: 15 * 60 },
   }),
   "paper.clip-url": defineQueue({

@@ -4,6 +4,9 @@
 @import "@fontsource-variable/montserrat";
 @import "@fontsource-variable/nunito-sans";
 
+/* The scratchpad editor's components are styled with Tailwind classes. */
+@source "../node_modules/@blocknote/shadcn/dist";
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -289,4 +292,26 @@
   .chat-markdown .katex-display {
     @apply overflow-x-auto overflow-y-hidden py-1;
   }
+}
+
+/* Aligns the scratchpad with the page title; the block handles hang into the page margin. */
+.scratchpad .bn-editor {
+  padding-inline: 0;
+  background: transparent;
+}
+/* BlockNote ships Inter; use the app's fonts instead, also in its menus. */
+.bn-root.scratchpad,
+.scratchpad .bn-default-styles {
+  @apply font-sans;
+}
+.scratchpad [data-content-type="heading"] {
+  @apply font-heading;
+  --level: 1.75em;
+  padding-top: 12px;
+}
+.scratchpad [data-content-type="heading"][data-level="2"] {
+  --level: 1.4em;
+}
+.scratchpad [data-content-type="heading"][data-level="3"] {
+  --level: 1.15em;
 }

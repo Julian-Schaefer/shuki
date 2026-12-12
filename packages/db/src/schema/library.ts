@@ -194,6 +194,18 @@ export const note = pgTable(
   (t) => [index().on(t.userId, t.updatedAt), index().on(t.paperId)],
 );
 
+export const paperScratchpad = pgTable("paper_scratchpad", {
+  paperId: uuid()
+    .primaryKey()
+    .references(() => paper.id, { onDelete: "cascade" }),
+  userId: ownerId(),
+  /** BlockNote document. */
+  content: jsonb().$type<unknown[]>().notNull(),
+  /** Lossy export for search and AI context. */
+  markdown: text().notNull().default(""),
+  ...timestamps,
+});
+
 export const paperChunk = pgTable(
   "paper_chunk",
   {

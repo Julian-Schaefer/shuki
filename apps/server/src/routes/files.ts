@@ -77,7 +77,10 @@ export const filesRoutes = new Hono<AppEnv>()
         .set({ sourceType: "pdf", status: "pending", error: null })
         .where(eq(paper.id, paperId));
     });
-    await enqueue(boss, "paper.process", { paperId });
+    await enqueue(boss, "paper.process", {
+      paperId,
+      replaceTitle: c.req.query("title") === "extract",
+    });
 
     return c.json({ id: fileId, size, sha256 }, 201);
   })

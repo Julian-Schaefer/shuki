@@ -6,8 +6,8 @@ export function usePreview() {
   const navigate = useNavigate();
   return {
     previewId: preview,
-    open: (paperId: string) =>
-      navigate({ to: ".", search: (prev) => ({ ...prev, preview: paperId }) }),
+    open: (paperId: string, options?: { replace?: boolean }) =>
+      navigate({ to: ".", search: (prev) => ({ ...prev, preview: paperId }), ...options }),
     close: () => navigate({ to: ".", search: (prev) => ({ ...prev, preview: undefined }) }),
   };
 }

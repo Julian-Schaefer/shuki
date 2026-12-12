@@ -1,5 +1,10 @@
-export async function uploadPaperFile(paperId: string, file: File): Promise<void> {
-  const response = await fetch(`/api/papers/${paperId}/file`, {
+export async function uploadPaperFile(
+  paperId: string,
+  file: File,
+  options: { extractTitle?: boolean } = {},
+): Promise<void> {
+  const query = options.extractTitle ? "?title=extract" : "";
+  const response = await fetch(`/api/papers/${paperId}/file${query}`, {
     method: "PUT",
     credentials: "include",
     headers: {

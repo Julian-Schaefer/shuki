@@ -109,7 +109,7 @@ Railway's shared IPs use up OpenAlex's keyless budget quickly, so set `OPENALEX_
 
 ## AI features (optional)
 
-The paper chat in the reading mode works with any OpenAI-compatible API (OpenAI, Ollama, LM Studio, vLLM, OpenRouter, …). The worker splits every paper into chunks, embeds them with `AI_EMBEDDING_MODEL` and stores them in pgvector; the chat answers with `AI_CHAT_MODEL` and cites the passages it used.
+The paper chat in the reading mode works with any OpenAI-compatible API (OpenAI, Ollama, LM Studio, vLLM, OpenRouter, …). The worker splits every paper into chunks, embeds them with `AI_EMBEDDING_MODEL` and stores them in pgvector; the chat answers with `AI_CHAT_MODEL` and cites the passages it used. When the title of an uploaded PDF can't be read from its layout, the worker also sends the first page to `AI_CHAT_MODEL` for title, authors and year.
 
 Fully local with [Ollama](https://ollama.com) on the Docker host (`ollama pull nomic-embed-text` plus a chat model):
 
