@@ -49,6 +49,8 @@ export const paperSourceType = pgEnum("paper_source_type", [
   "doi",
   "arxiv",
   "url",
+  /** A note page without a document, only title and scratchpad. */
+  "page",
 ]);
 
 export const processingStatus = pgEnum("processing_status", [
@@ -68,6 +70,8 @@ export const folder = pgTable(
     userId: ownerId(),
     parentId: uuid().references((): AnyPgColumn => folder.id, { onDelete: "cascade" }),
     name: text().notNull(),
+    /** Manual order among siblings; unordered rows sort after the ordered ones. */
+    position: integer(),
     ...timestamps,
   },
   (t) => [
@@ -92,6 +96,8 @@ export const paper = pgTable(
     openalexId: text(),
     url: text(),
     folderId: uuid().references(() => folder.id, { onDelete: "set null" }),
+    /** Manual order within the folder in the sidebar; unordered rows sort after the ordered ones. */
+    position: integer(),
     sourceType: paperSourceType().notNull().default("manual"),
     status: processingStatus().notNull().default("pending"),
     error: text(),

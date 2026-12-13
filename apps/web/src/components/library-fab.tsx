@@ -1,10 +1,12 @@
-import { FilePlusIcon, FolderPlusIcon, PlusIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { FilePlusIcon, FolderPlusIcon, PlusIcon, StickyNoteIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { NewPaperDialog } from "@/components/new-paper-dialog";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { useCreatePage } from "@/lib/pages";
 
-/** Floating "+" at the bottom of the library that fans out into its create actions. */
+const itemClass = "h-10 w-full justify-start rounded-none px-4";
+
+/** Floating "+" at the bottom of the library that opens its create actions upwards. */
 export function LibraryFab({
   folderId,
   folderLabel,
@@ -16,6 +18,7 @@ export function LibraryFab({
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const createPage = useCreatePage();
 
   // Touch has no hover: the "+" toggles, and a tap elsewhere closes it again.
   useEffect(() => {
@@ -32,63 +35,58 @@ export function LibraryFab({
       <div
         ref={root}
         role="toolbar"
+        aria-orientation="vertical"
         aria-label="Add to library"
         data-open={open || undefined}
         onMouseLeave={() => setOpen(false)}
         onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
-        className="group/fab pointer-events-auto flex items-stretch border bg-background/85 shadow-lg backdrop-blur-md transition-shadow hover:shadow-xl"
+        className="group/fab pointer-events-auto flex flex-col items-center"
       >
-        <Wing>
-          <Button
-            variant="ghost"
-            className="h-12 rounded-none px-5"
-            onClick={() => {
-              setOpen(false);
-              onNewFolder();
-            }}
-          >
-            <FolderPlusIcon /> {folderLabel}
-          </Button>
-        </Wing>
+        <div className="grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-300 ease-out group-hover/fab:grid-rows-[1fr] group-hover/fab:opacity-100 group-has-focus-visible/fab:grid-rows-[1fr] group-has-focus-visible/fab:opacity-100 group-data-open/fab:grid-rows-[1fr] group-data-open/fab:opacity-100">
+          <div className="min-h-0 overflow-hidden">
+            <div className="mb-2 flex w-52 translate-y-2 flex-col border bg-background/90 pb-1 backdrop-blur-md transition-transform duration-300 group-hover/fab:translate-y-0 group-has-focus-visible/fab:translate-y-0 group-data-open/fab:translate-y-0">
+              <NewPaperDialog
+                folderId={folderId}
+                trigger={
+                  <Button className={itemClass} onClick={() => setOpen(false)}>
+                    <FilePlusIcon /> Add paper
+                  </Button>
+                }
+              />
+              <Button
+                variant="ghost"
+                className={itemClass}
+                disabled={createPage.isPending}
+                onClick={() => {
+                  setOpen(false);
+                  createPage.mutate({ folderId });
+                }}
+              >
+                <StickyNoteIcon /> Add page
+              </Button>
+              <Button
+                variant="ghost"
+                className={itemClass}
+                onClick={() => {
+                  setOpen(false);
+                  onNewFolder();
+                }}
+              >
+                <FolderPlusIcon /> {folderLabel}
+              </Button>
+            </div>
+          </div>
+        </div>
         <Button
           size="icon"
           aria-label="Add to library"
           aria-expanded={open}
-          className="size-12 rounded-none"
+          className="size-12 rounded-none shadow-lg transition-shadow hover:shadow-xl"
           onClick={() => setOpen((value) => !value)}
         >
           <PlusIcon className="size-5! transition-transform duration-300 group-hover/fab:rotate-45 group-has-focus-visible/fab:rotate-45 group-data-open/fab:rotate-45" />
         </Button>
-        <Wing>
-          <NewPaperDialog
-            folderId={folderId}
-            trigger={
-              <Button
-                variant="ghost"
-                className="h-12 rounded-none px-5"
-                onClick={() => setOpen(false)}
-              >
-                <FilePlusIcon /> Add paper
-              </Button>
-            }
-          />
-        </Wing>
       </div>
-    </div>
-  );
-}
-
-function Wing({ children }: { children: ReactNode }) {
-  return (
-    <div
-      className={cn(
-        "grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-300 ease-out",
-        "group-hover/fab:grid-cols-[1fr] group-hover/fab:opacity-100",
-        "group-has-focus-visible/fab:grid-cols-[1fr] group-has-focus-visible/fab:opacity-100",
-        "group-data-open/fab:grid-cols-[1fr] group-data-open/fab:opacity-100",
-      )}
-    >
-      <div className="min-w-0 overflow-hidden">{children}</div>
     </div>
   );
 }

@@ -64,6 +64,13 @@
       "when": 1797163072009,
       "tag": "0008_verify_existing_users",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797180698391,
+      "tag": "0009_pages_and_positions",
+      "breakpoints": true
     }
   ]
 }

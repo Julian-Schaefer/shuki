@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/confirm-dialog";
 import { MoveToFolderSubmenu, useMovePapers } from "@/components/move-to-folder-menu";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { isPage } from "@/lib/paper-kind";
 import { usePreview } from "@/lib/preview";
 import { trpc } from "@/lib/trpc";
 
@@ -16,10 +17,15 @@ export function leaveDeletedPaper(navigate: ReturnType<typeof useNavigate>, pape
   });
 }
 
-export function confirmPaperDelete(confirm: ReturnType<typeof useConfirm>, title: string) {
+export function confirmPaperDelete(
+  confirm: ReturnType<typeof useConfirm>,
+  item: { title: string; sourceType: string },
+) {
   return confirm({
-    title: "Delete paper?",
-    description: `"${title}" will be deleted with its files and scratchpad. Your notes are kept. This cannot be undone.`,
+    title: isPage(item) ? "Delete page?" : "Delete paper?",
+    description: isPage(item)
+      ? `"${item.title}" will be deleted. This cannot be undone.`
+      : `"${item.title}" will be deleted with its files and scratchpad. Your notes are kept. This cannot be undone.`,
     confirmLabel: "Delete",
     destructive: true,
   });
@@ -28,7 +34,7 @@ export function confirmPaperDelete(confirm: ReturnType<typeof useConfirm>, title
 export function PaperActionsMenuItems({
   paper,
 }: {
-  paper: { id: string; title: string; folderId: string | null };
+  paper: { id: string; title: string; folderId: string | null; sourceType: string };
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -63,7 +69,7 @@ export function PaperActionsMenuItems({
         variant="destructive"
         disabled={remove.isPending}
         onSelect={async () => {
-          if (await confirmPaperDelete(confirm, paper.title)) remove.mutate({ id: paper.id });
+          if (await confirmPaperDelete(confirm, paper)) remove.mutate({ id: paper.id });
         }}
       >
         <Trash2Icon />

@@ -6,6 +6,13 @@ export type FolderNode = FolderRow & { children: FolderNode[] };
 
 export const foldersQuery = () => queryOptions(trpc.folder.list.queryOptions());
 
+/** Manual order first; items never reordered follow, by name. */
+export const byPosition =
+  <T extends { position: number | null }>(name: (item: T) => string) =>
+  (a: T, b: T) =>
+    (a.position ?? Number.POSITIVE_INFINITY) - (b.position ?? Number.POSITIVE_INFINITY) ||
+    name(a).localeCompare(name(b));
+
 export function buildFolderTree(rows: FolderRow[]): FolderNode[] {
   const nodes = new Map<string, FolderNode>(rows.map((row) => [row.id, { ...row, children: [] }]));
   const roots: FolderNode[] = [];
@@ -15,7 +22,7 @@ export function buildFolderTree(rows: FolderRow[]): FolderNode[] {
     else roots.push(node);
   }
   const sort = (list: FolderNode[]) => {
-    list.sort((a, b) => a.name.localeCompare(b.name));
+    list.sort(byPosition((f) => f.name));
     for (const node of list) sort(node.children);
   };
   sort(roots);

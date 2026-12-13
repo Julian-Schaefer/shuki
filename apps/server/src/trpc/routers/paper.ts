@@ -6,6 +6,7 @@ import {
   file,
   inArray,
   isNull,
+  ne,
   paper,
   paperContent,
   paperTag,
@@ -72,6 +73,7 @@ export const paperRouter = router({
           sourceType: true,
           status: true,
           folderId: true,
+          position: true,
           venue: true,
           url: true,
           thumbnailAt: true,
@@ -188,6 +190,55 @@ export const paperRouter = router({
       return created;
     }),
 
+  createPage: protectedProcedure
+    .input(
+      z.object({
+        title: z.string().trim().min(1).max(1000).default("Untitled"),
+        folderId: z.uuid().nullable().default(null),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (input.folderId) await assertFolderOwned(ctx.db, ctx.user.id, input.folderId);
+      const [created] = await ctx.db
+        .insert(paper)
+        .values({
+          userId: ctx.user.id,
+          title: input.title,
+          folderId: input.folderId,
+          sourceType: "page",
+          status: "ready",
+        })
+        .returning({ id: paper.id });
+      if (!created) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+      return created;
+    }),
+
+  rename: protectedProcedure
+    .input(z.object({ id: z.uuid(), title: z.string().trim().min(1).max(1000) }))
+    .mutation(async ({ ctx, input }) => {
+      const [updated] = await ctx.db
+        .update(paper)
+        .set({ title: input.title })
+        .where(and(eq(paper.id, input.id), eq(paper.userId, ctx.user.id)))
+        .returning({ id: paper.id });
+      if (!updated) throw new TRPCError({ code: "NOT_FOUND" });
+    }),
+
+  /** Puts `ids` into `folderId` in this order. */
+  reorder: protectedProcedure
+    .input(z.object({ folderId: z.uuid().nullable(), ids: z.array(z.uuid()).min(1).max(1000) }))
+    .mutation(async ({ ctx, input }) => {
+      if (input.folderId) await assertFolderOwned(ctx.db, ctx.user.id, input.folderId);
+      await ctx.db.transaction(async (tx) => {
+        for (const [position, id] of input.ids.entries()) {
+          await tx
+            .update(paper)
+            .set({ folderId: input.folderId, position })
+            .where(and(eq(paper.id, id), eq(paper.userId, ctx.user.id)));
+        }
+      });
+    }),
+
   move: protectedProcedure
     .input(z.object({ ids: z.array(z.uuid()).min(1).max(500), folderId: z.uuid().nullable() }))
     .mutation(async ({ ctx, input }) => {
@@ -202,7 +253,9 @@ export const paperRouter = router({
     const [updated] = await ctx.db
       .update(paper)
       .set({ status: "pending", error: null })
-      .where(and(eq(paper.id, input.id), eq(paper.userId, ctx.user.id)))
+      .where(
+        and(eq(paper.id, input.id), eq(paper.userId, ctx.user.id), ne(paper.sourceType, "page")),
+      )
       .returning({ id: paper.id, sourceType: paper.sourceType });
     if (!updated) throw new TRPCError({ code: "NOT_FOUND" });
     await enqueueProcessing(ctx.boss, updated);

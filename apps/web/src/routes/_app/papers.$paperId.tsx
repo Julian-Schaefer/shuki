@@ -12,6 +12,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/confirm-dialog";
 import { type Crumb, PageHeader } from "@/components/page-header";
+import { PageTitle } from "@/components/page-title";
 import { confirmPaperDelete, leaveDeletedPaper } from "@/components/paper-actions";
 import { PaperProperties } from "@/components/paper-properties";
 import type { SaveStatus } from "@/components/scratchpad-editor";
@@ -27,6 +28,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { folderPath, foldersQuery } from "@/lib/folders";
+import { isPage } from "@/lib/paper-kind";
 import { usePreview } from "@/lib/preview";
 import { trpc } from "@/lib/trpc";
 
@@ -55,11 +57,12 @@ function PaperPage() {
 
   // Opens the preview once per paper; closing it is respected until the next paper.
   const previewOpenedFor = useRef<string | null>(null);
+  const loaded = paper.data?.id === paperId ? paper.data : undefined;
   useEffect(() => {
-    if (previewOpenedFor.current === paperId) return;
+    if (!loaded || previewOpenedFor.current === paperId) return;
     previewOpenedFor.current = paperId;
-    if (!preview.previewId) void preview.open(paperId, { replace: true });
-  }, [paperId, preview]);
+    if (!isPage(loaded) && !preview.previewId) void preview.open(paperId, { replace: true });
+  }, [paperId, loaded, preview]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: trpc.paper.pathKey() });
 
@@ -73,7 +76,7 @@ function PaperPage() {
     trpc.paper.delete.mutationOptions({
       onSuccess: async () => {
         await invalidate();
-        toast.success("Paper deleted");
+        toast.success(paper.data && isPage(paper.data) ? "Page deleted" : "Paper deleted");
         await leaveDeletedPaper(navigate, paperId);
       },
       onError: (error) => toast.error(error.message),
@@ -100,6 +103,7 @@ function PaperPage() {
   }
 
   const data = paper.data;
+  const page = isPage(data);
   const path = folderPath(folders.data ?? [], data.folderId);
   const breadcrumbs: Crumb[] = [
     { label: "Library", link: { to: "/" } },
@@ -114,25 +118,29 @@ function PaperPage() {
         breadcrumbs={breadcrumbs}
         actions={
           <>
-            <Button size="sm" asChild>
-              <Link to="/read/$paperId" params={{ paperId: data.id }}>
-                <BookOpenIcon /> <span className="hidden @xl/main:inline">Read</span>
-              </Link>
-            </Button>
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/graph/$paperId" params={{ paperId: data.id }}>
-                <WaypointsIcon /> <span className="hidden @xl/main:inline">Graph</span>
-              </Link>
-            </Button>
-            <Button
-              size="sm"
-              variant={preview.previewId === data.id ? "secondary" : "outline"}
-              onClick={() =>
-                preview.previewId === data.id ? preview.close() : preview.open(data.id)
-              }
-            >
-              <PanelRightIcon /> <span className="hidden @xl/main:inline">Preview</span>
-            </Button>
+            {!page && (
+              <>
+                <Button size="sm" asChild>
+                  <Link to="/read/$paperId" params={{ paperId: data.id }}>
+                    <BookOpenIcon /> <span className="hidden @xl/main:inline">Read</span>
+                  </Link>
+                </Button>
+                <Button size="sm" variant="outline" asChild>
+                  <Link to="/graph/$paperId" params={{ paperId: data.id }}>
+                    <WaypointsIcon /> <span className="hidden @xl/main:inline">Graph</span>
+                  </Link>
+                </Button>
+                <Button
+                  size="sm"
+                  variant={preview.previewId === data.id ? "secondary" : "outline"}
+                  onClick={() =>
+                    preview.previewId === data.id ? preview.close() : preview.open(data.id)
+                  }
+                >
+                  <PanelRightIcon /> <span className="hidden @xl/main:inline">Preview</span>
+                </Button>
+              </>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="icon-sm" variant="outline" title="More actions">
@@ -141,18 +149,22 @@ function PaperPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-fit">
-                <DropdownMenuItem
-                  disabled={reprocess.isPending || isBusy(data.status)}
-                  onSelect={() => reprocess.mutate({ id: data.id })}
-                >
-                  <RotateCwIcon /> Reprocess
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
+                {!page && (
+                  <>
+                    <DropdownMenuItem
+                      disabled={reprocess.isPending || isBusy(data.status)}
+                      onSelect={() => reprocess.mutate({ id: data.id })}
+                    >
+                      <RotateCwIcon /> Reprocess
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuItem
                   variant="destructive"
                   disabled={remove.isPending}
                   onSelect={async () => {
-                    if (await confirmPaperDelete(confirm, data.title)) {
+                    if (await confirmPaperDelete(confirm, data)) {
                       remove.mutate({ id: data.id });
                     }
                   }}
@@ -165,9 +177,7 @@ function PaperPage() {
         }
       />
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 pt-4 pb-24 @xl/main:px-14">
-        <h1 className="font-heading text-3xl leading-tight font-bold tracking-tight break-words">
-          {data.title}
-        </h1>
+        <PageTitle key={data.id} paperId={data.id} title={data.title} />
         <PaperProperties paper={data} />
         <div className="flex h-4 items-center gap-3">
           <Separator className="flex-1" />

@@ -30,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { folderPath, foldersQuery } from "@/lib/folders";
+import { isPage } from "@/lib/paper-kind";
 import { type RouterOutputs, trpc } from "@/lib/trpc";
 import { formatBytes } from "@/lib/upload";
 import { useLocalStorage } from "@/lib/use-local-storage";
@@ -55,21 +56,12 @@ export function PaperProperties({ paper }: { paper: Paper }) {
   // Status only needs attention while a paper is processing or failed.
   const statusIsNews = paper.status !== "ready" || Boolean(paper.error);
 
-  const main = [
-    statusIsNews && status,
-    <Property key="authors" icon={UsersIcon} label="Authors">
-      <Empty value={paper.authors.map((a) => a.name).join(", ")} />
-    </Property>,
-    <Property key="year" icon={CalendarIcon} label="Year">
-      <Empty value={paper.year?.toString()} />
-    </Property>,
+  const tags = (
     <Property key="tags" icon={TagIcon} label="Tags">
       <TagsField paperId={paper.id} tagIds={paper.tagIds} />
-    </Property>,
-  ].filter(Boolean);
-
-  const more = [
-    !statusIsNews && status,
+    </Property>
+  );
+  const folder = (
     <Property key="folder" icon={FolderIcon} label="Folder">
       <div className="flex items-center gap-1">
         {path.length ? (
@@ -98,7 +90,23 @@ export function PaperProperties({ paper }: { paper: Paper }) {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+    </Property>
+  );
+
+  const main = [
+    statusIsNews && status,
+    <Property key="authors" icon={UsersIcon} label="Authors">
+      <Empty value={paper.authors.map((a) => a.name).join(", ")} />
     </Property>,
+    <Property key="year" icon={CalendarIcon} label="Year">
+      <Empty value={paper.year?.toString()} />
+    </Property>,
+    tags,
+  ].filter(Boolean);
+
+  const more = [
+    !statusIsNews && status,
+    folder,
     <Property key="source" icon={GlobeIcon} label="Source">
       {paper.url ? (
         <a
@@ -158,6 +166,17 @@ export function PaperProperties({ paper }: { paper: Paper }) {
       </Property>
     ),
   ].filter(Boolean);
+
+  if (isPage(paper)) {
+    return (
+      <section className="text-sm">
+        <dl className="flex flex-col">
+          {folder}
+          {tags}
+        </dl>
+      </section>
+    );
+  }
 
   const showAll = view === "all";
   return (

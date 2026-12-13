@@ -1,4 +1,4 @@
-import { and, asc, type Database, eq, folder, sql } from "@shuki/db";
+import { and, asc, type Database, eq, folder, isNull, sql } from "@shuki/db";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { protectedProcedure, router } from "../init";
@@ -37,7 +37,12 @@ async function withUniqueName<T>(run: () => Promise<T>): Promise<T> {
 export const folderRouter = router({
   list: protectedProcedure.query(({ ctx }) =>
     ctx.db
-      .select({ id: folder.id, parentId: folder.parentId, name: folder.name })
+      .select({
+        id: folder.id,
+        parentId: folder.parentId,
+        name: folder.name,
+        position: folder.position,
+      })
       .from(folder)
       .where(eq(folder.userId, ctx.user.id))
       .orderBy(asc(folder.name)),
@@ -98,6 +103,22 @@ export const folderRouter = router({
           .set({ parentId: input.parentId })
           .where(and(eq(folder.id, input.id), eq(folder.userId, ctx.user.id))),
       );
+    }),
+
+  /** Orders the subfolders of `parentId`; moving between parents goes through `move`. */
+  reorder: protectedProcedure
+    .input(z.object({ parentId: z.uuid().nullable(), ids: z.array(z.uuid()).min(1).max(1000) }))
+    .mutation(async ({ ctx, input }) => {
+      const sameParent =
+        input.parentId === null ? isNull(folder.parentId) : eq(folder.parentId, input.parentId);
+      await ctx.db.transaction(async (tx) => {
+        for (const [position, id] of input.ids.entries()) {
+          await tx
+            .update(folder)
+            .set({ position })
+            .where(and(eq(folder.id, id), eq(folder.userId, ctx.user.id), sameParent));
+        }
+      });
     }),
 
   delete: protectedProcedure.input(z.object({ id: z.uuid() })).mutation(async ({ ctx, input }) => {

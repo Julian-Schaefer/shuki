@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { FileTextIcon, FolderIcon, GlobeIcon, MoreHorizontalIcon } from "lucide-react";
+import { FolderIcon, MoreHorizontalIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { isBusy, StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { dragSource } from "@/lib/drag";
 import type { FolderRow } from "@/lib/folders";
+import { isPage, itemSearch, paperIcon } from "@/lib/paper-kind";
 import { usePaperClick } from "@/lib/preview";
 import type { RouterOutputs } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
@@ -75,7 +76,7 @@ export function PaperCard({
   const [imageFailed, setImageFailed] = useState(false);
   const paperClick = usePaperClick();
   const isWebsite = paper.sourceType === "url";
-  const Icon = isWebsite ? GlobeIcon : FileTextIcon;
+  const Icon = paperIcon(paper);
   const site = paper.venue ?? hostname(paper.url);
   const thumbnail =
     paper.thumbnailAt && !imageFailed
@@ -118,8 +119,8 @@ export function PaperCard({
         <Link
           to="/papers/$paperId"
           params={{ paperId: paper.id }}
-          search={(prev) => ({ ...prev, preview: paper.id })}
-          {...paperClick(paper.id)}
+          search={itemSearch(paper)}
+          {...paperClick(paper)}
           {...dragSource({ kind: "paper", id: paper.id, folderId: paper.folderId })}
           className="line-clamp-2 text-sm leading-snug font-medium select-none after:absolute after:inset-0 after:content-['']"
           title={paper.title}
@@ -129,7 +130,9 @@ export function PaperCard({
         <p className="mt-auto flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           <Icon className={cn("size-3.5 shrink-0", isBusy(paper.status) && "animate-pulse")} />
           <span className="truncate">
-            {[site ?? (isWebsite ? "Website" : "PDF"), paper.year].filter(Boolean).join(" · ")}
+            {[site ?? (isPage(paper) ? "Page" : isWebsite ? "Website" : "PDF"), paper.year]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </p>
         {showFolder && folderName && (

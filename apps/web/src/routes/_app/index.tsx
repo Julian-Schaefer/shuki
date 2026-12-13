@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   FileTextIcon,
   FolderIcon,
-  GlobeIcon,
   LayoutGridIcon,
   ListIcon,
   MoreHorizontalIcon,
@@ -36,6 +35,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { dragSource } from "@/lib/drag";
 import { type FolderRow, folderPath, foldersQuery } from "@/lib/folders";
+import { itemSearch, paperIcon } from "@/lib/paper-kind";
 import { usePaperClick, usePreview } from "@/lib/preview";
 import { trpc } from "@/lib/trpc";
 import { useLocalStorage } from "@/lib/use-local-storage";
@@ -222,22 +222,18 @@ function LibraryPage() {
                   key={paper.id}
                   data-state={previewId === paper.id ? "selected" : undefined}
                   className="cursor-pointer select-none"
-                  {...rowClick(paperClick(paper.id))}
+                  {...rowClick(paperClick(paper))}
                   {...dragSource({ kind: "paper", id: paper.id, folderId: paper.folderId })}
                 >
                   <TableCell className="max-w-0 truncate font-medium">
                     <Link
                       to="/papers/$paperId"
                       params={{ paperId: paper.id }}
-                      search={(prev) => ({ ...prev, preview: paper.id })}
+                      search={itemSearch(paper)}
                       className="inline-flex max-w-full items-center gap-2"
                       data-paper-link
                     >
-                      {paper.sourceType === "url" ? (
-                        <GlobeIcon className="size-4 shrink-0 text-muted-foreground" />
-                      ) : (
-                        <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
-                      )}
+                      <PaperIcon paper={paper} />
                       <span className="truncate">{paper.title}</span>
                     </Link>
                   </TableCell>
@@ -317,6 +313,11 @@ function rowClick(handlers: ReturnType<ReturnType<typeof usePaperClick>>) {
       if (!fromControl(event)) handlers.onDoubleClick(event);
     },
   };
+}
+
+function PaperIcon({ paper }: { paper: { sourceType: string } }) {
+  const Icon = paperIcon(paper);
+  return <Icon className="size-4 shrink-0 text-muted-foreground" />;
 }
 
 function formatAuthors(authors: { name: string }[]) {
