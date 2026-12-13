@@ -11,36 +11,60 @@ export type Mailer = {
   }): void;
 };
 
-export function createMailer(env: ServerEnv): Mailer | null {
-  if (!env.SMTP_URL) return null;
-  const transport = createTransport(env.SMTP_URL);
-  const from = env.MAIL_FROM ?? `Shuki <noreply@${new URL(env.APP_URL).hostname}>`;
-  const { protocol, host } = new URL(env.SMTP_URL);
-  const server = `${protocol}//${host}`;
+type Email = { from: string; to: string; subject: string; text: string; html: string };
+type Deliver = (email: Email) => Promise<unknown>;
 
+export function createMailer(env: ServerEnv): Mailer | null {
+  const deliver = env.RESEND_API_KEY
+    ? resendDeliver(env.RESEND_API_KEY)
+    : env.SMTP_URL
+      ? smtpDeliver(env.SMTP_URL)
+      : null;
+  if (!deliver) return null;
+  const from = env.MAIL_FROM ?? `Shuki <noreply@${new URL(env.APP_URL).hostname}>`;
+
+  return {
+    // Not awaited: response time must not reveal whether an account exists.
+    sendLink({ to, subject, intro, action, url }) {
+      deliver({
+        from,
+        to,
+        subject,
+        text: `${intro}\n\n${action}: ${url}\n\nIf you didn't ask for this, you can ignore this email.`,
+        html: linkEmailHtml({ intro, action, url }),
+      }).then(
+        () => console.log(`Sent "${subject}" email`),
+        (error: unknown) => console.error(`Could not send "${subject}" email:`, error),
+      );
+    },
+  };
+}
+
+function resendDeliver(apiKey: string): Deliver {
+  console.log("Email enabled via Resend API");
+  return async (email) => {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify(email),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) {
+      throw new Error(`Resend API responded ${response.status}: ${await response.text()}`);
+    }
+  };
+}
+
+function smtpDeliver(smtpUrl: string): Deliver {
+  const transport = createTransport(smtpUrl);
+  const { protocol, host } = new URL(smtpUrl);
+  const server = `${protocol}//${host}`;
   console.log(`Email enabled via ${server}`);
   transport.verify().then(
     () => console.log(`SMTP server ${server} is reachable`),
     (error: unknown) => console.error(`SMTP server ${server} is not usable:`, error),
   );
-
-  return {
-    // Not awaited: response time must not reveal whether an account exists.
-    sendLink({ to, subject, intro, action, url }) {
-      transport
-        .sendMail({
-          from,
-          to,
-          subject,
-          text: `${intro}\n\n${action}: ${url}\n\nIf you didn't ask for this, you can ignore this email.`,
-          html: linkEmailHtml({ intro, action, url }),
-        })
-        .then(
-          () => console.log(`Sent "${subject}" email`),
-          (error: unknown) => console.error(`Could not send "${subject}" email:`, error),
-        );
-    },
-  };
+  return (email) => transport.sendMail(email);
 }
 
 const escapeHtml = (value: string) =>

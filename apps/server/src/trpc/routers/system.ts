@@ -16,7 +16,7 @@ export const systemRouter = router({
         ai: isAiEnabled(ctx.env),
         chat: Boolean(ctx.ai?.chatModel && ctx.ai.embeddingModel),
         discovery: Boolean(ctx.openalex),
-        email: Boolean(ctx.env.SMTP_URL),
+        email: Boolean(ctx.env.SMTP_URL || ctx.env.RESEND_API_KEY),
       },
     };
   }),

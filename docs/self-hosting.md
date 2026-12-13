@@ -31,7 +31,7 @@ Open <http://localhost:3000>. The first account becomes the administrator. To cl
 
 ## Email
 
-With `SMTP_URL` set, new accounts confirm their email address before they can sign in, and the sign-in page offers a password reset. Without it, accounts work without confirmation and there is no password reset.
+With `SMTP_URL` or `RESEND_API_KEY` set, new accounts confirm their email address before they can sign in, and the sign-in page offers a password reset. Without it, accounts work without confirmation and there is no password reset.
 
 ```env
 SMTP_URL=smtps://username:password@smtp.example.com:465
@@ -116,7 +116,12 @@ S3_SECRET_ACCESS_KEY=<bucket secret key>
 S3_FORCE_PATH_STYLE=false
 ```
 
-For email confirmation and password reset add `SMTP_URL` and `MAIL_FROM` (see [Email](#email)). Railway blocks outgoing SMTP on some plans; if the server logs show connection timeouts when sending, check your plan or use a provider that also listens on port 2525.
+Set these only on the `app` service:
+
+```env
+RESEND_API_KEY=<Resend API key>
+MAIL_FROM=Shuki <noreply@your-domain>
+```
 
 Railway's shared IPs use up OpenAlex's keyless budget quickly, so set `OPENALEX_API_KEY` for the paper graph. A local Ollama isn't reachable from Railway – point `AI_BASE_URL` at a hosted provider or leave it unset.
 
@@ -150,6 +155,7 @@ Without a key, OpenAlex grants a small shared daily budget per IP address, which
 | `PORT`                                                             | `3000`                  | Host port the app is published on                                                   |
 | `BETTER_AUTH_SECRET`                                               | –                       | **Required.** At least 32 characters                                                |
 | `ALLOW_REGISTRATION`                                               | `true`                  | Allow sign-ups after the first (admin) account                                      |
+| `RESEND_API_KEY`                                                   | –                       | Optional Resend API key, sends email over HTTPS instead of SMTP                     |
 | `SMTP_URL`                                                         | –                       | Optional SMTP server for email confirmation and password reset                      |
 | `MAIL_FROM`                                                        | `Shuki <noreply@host>`  | Sender of the emails                                                                |
 | `POSTGRES_PASSWORD`                                                | –                       | **Required.** Database password                                                     |

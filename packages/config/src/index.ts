@@ -40,6 +40,8 @@ export const serverEnvSchema = commonSchema
     ALLOW_REGISTRATION: booleanString.default(true),
     /** Enables email verification and password reset, e.g. smtps://user:pass@smtp.example.com:465 */
     SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+    /** Sends email over the Resend HTTP API instead of SMTP. */
+    RESEND_API_KEY: z.string().min(1).optional(),
     MAIL_FROM: z.string().min(3).optional(),
     /** Served statically when set. */
     WEB_DIST_DIR: z.string().optional(),
