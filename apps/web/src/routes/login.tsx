@@ -4,7 +4,7 @@ import { AuthForm } from "@/components/auth-form";
 import { sessionQuery } from "@/lib/auth-client";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: z.object({ redirect: z.string().optional() }),
+  validateSearch: z.object({ redirect: z.string().optional(), error: z.string().optional() }),
   beforeLoad: async ({ context }) => {
     const session = await context.queryClient.ensureQueryData(sessionQuery);
     if (session) throw redirect({ to: "/" });
@@ -13,6 +13,6 @@ export const Route = createFileRoute("/login")({
 });
 
 function LoginPage() {
-  const { redirect: redirectTo } = Route.useSearch();
-  return <AuthForm mode="login" redirectTo={redirectTo} />;
+  const { redirect: redirectTo, error } = Route.useSearch();
+  return <AuthForm mode="login" redirectTo={redirectTo} linkError={error} />;
 }

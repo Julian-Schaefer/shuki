@@ -38,6 +38,9 @@ export const serverEnvSchema = commonSchema
     APP_URL: z.url().default("http://localhost:3000"),
     BETTER_AUTH_SECRET: z.string().min(32, "BETTER_AUTH_SECRET must be at least 32 characters"),
     ALLOW_REGISTRATION: booleanString.default(true),
+    /** Enables email verification and password reset, e.g. smtps://user:pass@smtp.example.com:465 */
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+    MAIL_FROM: z.string().min(3).optional(),
     /** Served statically when set. */
     WEB_DIST_DIR: z.string().optional(),
     MAX_UPLOAD_MB: z.coerce.number().int().positive().default(100),

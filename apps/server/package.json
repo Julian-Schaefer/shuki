@@ -25,12 +25,14 @@
     "ai": "7.0.179",
     "better-auth": "1.7.27",
     "hono": "4.13.20",
+    "nodemailer": "10.6.6",
     "superjson": "2.2.7",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@shuki/tsconfig": "workspace:*",
     "@types/node": "26.6.6",
+    "@types/nodemailer": "8.0.2",
     "tsdown": "0.23.7",
     "tsx": "4.23.15"
   }

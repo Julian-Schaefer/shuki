@@ -2,9 +2,11 @@ import { account, count, session, user, verification } from "@shuki/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
+import { createMailer } from "./mail";
 import type { Services } from "./services";
 
 export function createAuth({ env, db }: Pick<Services, "env" | "db">) {
+  const mailer = createMailer(env);
   return betterAuth({
     appName: "Shuki",
     baseURL: env.APP_URL,
@@ -19,7 +21,35 @@ export function createAuth({ env, db }: Pick<Services, "env" | "db">) {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
+      requireEmailVerification: Boolean(mailer),
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: mailer
+        ? async ({ user, url }) =>
+            mailer.sendLink({
+              to: user.email,
+              subject: "Reset your Shuki password",
+              intro:
+                "Someone asked to reset the password of your Shuki account. The link is valid for one hour.",
+              action: "Choose a new password",
+              url,
+            })
+        : undefined,
     },
+    emailVerification: mailer
+      ? {
+          sendOnSignUp: true,
+          sendOnSignIn: true,
+          autoSignInAfterVerification: true,
+          sendVerificationEmail: async ({ user, url }) =>
+            mailer.sendLink({
+              to: user.email,
+              subject: "Confirm your email for Shuki",
+              intro: "Confirm your email address to finish setting up your Shuki account.",
+              action: "Confirm email",
+              url,
+            }),
+        }
+      : undefined,
     user: {
       additionalFields: {
         role: { type: "string", required: false, defaultValue: "user", input: false },

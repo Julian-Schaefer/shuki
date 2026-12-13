@@ -29,6 +29,17 @@ docker compose up -d
 
 Open <http://localhost:3000>. The first account becomes the administrator. To close registration afterwards set `ALLOW_REGISTRATION=false` and run `docker compose up -d` again.
 
+## Email
+
+With `SMTP_URL` set, new accounts confirm their email address before they can sign in, and the sign-in page offers a password reset. Without it, accounts work without confirmation and there is no password reset.
+
+```env
+SMTP_URL=smtps://username:password@smtp.example.com:465
+MAIL_FROM=Shuki <noreply@example.com>
+```
+
+Use `smtps://` for port 465 and `smtp://` for 587 (STARTTLS). URL-encode special characters in the password (`@` becomes `%40`). Any provider with SMTP works, e.g. Resend, Postmark, Brevo or Amazon SES. Set up SPF and DKIM for the sender domain at your provider, otherwise the emails end up in spam. Accounts that existed before you configured email stay usable without confirmation.
+
 ## Reverse proxy and HTTPS
 
 Set `APP_URL` to the public URL – it is used for auth cookies and origin checks:
@@ -105,6 +116,8 @@ S3_SECRET_ACCESS_KEY=<bucket secret key>
 S3_FORCE_PATH_STYLE=false
 ```
 
+For email confirmation and password reset add `SMTP_URL` and `MAIL_FROM` (see [Email](#email)). Railway blocks outgoing SMTP on some plans; if the server logs show connection timeouts when sending, check your plan or use a provider that also listens on port 2525.
+
 Railway's shared IPs use up OpenAlex's keyless budget quickly, so set `OPENALEX_API_KEY` for the paper graph. A local Ollama isn't reachable from Railway – point `AI_BASE_URL` at a hosted provider or leave it unset.
 
 ## AI features (optional)
@@ -137,6 +150,8 @@ Without a key, OpenAlex grants a small shared daily budget per IP address, which
 | `PORT`                                                             | `3000`                  | Host port the app is published on                                                   |
 | `BETTER_AUTH_SECRET`                                               | –                       | **Required.** At least 32 characters                                                |
 | `ALLOW_REGISTRATION`                                               | `true`                  | Allow sign-ups after the first (admin) account                                      |
+| `SMTP_URL`                                                         | –                       | Optional SMTP server for email confirmation and password reset                      |
+| `MAIL_FROM`                                                        | `Shuki <noreply@host>`  | Sender of the emails                                                                |
 | `POSTGRES_PASSWORD`                                                | –                       | **Required.** Database password                                                     |
 | `S3_ENDPOINT`                                                      | `http://s3:9000`        | S3 API endpoint                                                                     |
 | `S3_REGION`                                                        | `us-east-1`             | S3 region                                                                           |
