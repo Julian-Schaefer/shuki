@@ -15,6 +15,14 @@ export function createMailer(env: ServerEnv): Mailer | null {
   if (!env.SMTP_URL) return null;
   const transport = createTransport(env.SMTP_URL);
   const from = env.MAIL_FROM ?? `Shuki <noreply@${new URL(env.APP_URL).hostname}>`;
+  const { protocol, host } = new URL(env.SMTP_URL);
+  const server = `${protocol}//${host}`;
+
+  console.log(`Email enabled via ${server}`);
+  transport.verify().then(
+    () => console.log(`SMTP server ${server} is reachable`),
+    (error: unknown) => console.error(`SMTP server ${server} is not usable:`, error),
+  );
 
   return {
     // Not awaited: response time must not reveal whether an account exists.
@@ -27,7 +35,10 @@ export function createMailer(env: ServerEnv): Mailer | null {
           text: `${intro}\n\n${action}: ${url}\n\nIf you didn't ask for this, you can ignore this email.`,
           html: linkEmailHtml({ intro, action, url }),
         })
-        .catch((error: unknown) => console.error(`Could not send "${subject}" email:`, error));
+        .then(
+          () => console.log(`Sent "${subject}" email`),
+          (error: unknown) => console.error(`Could not send "${subject}" email:`, error),
+        );
     },
   };
 }
