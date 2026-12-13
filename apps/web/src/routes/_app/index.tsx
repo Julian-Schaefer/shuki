@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   FileTextIcon,
   FolderIcon,
-  FolderPlusIcon,
   GlobeIcon,
   LayoutGridIcon,
   ListIcon,
@@ -14,10 +13,11 @@ import { z } from "zod";
 import { FolderActionsMenuItems } from "@/components/folder-actions";
 import { FolderDialog, useFolderDialog } from "@/components/folder-dialogs";
 import { FolderCard, PaperCard } from "@/components/library-cards";
+import { LibraryFab } from "@/components/library-fab";
 import { NewPaperDialog } from "@/components/new-paper-dialog";
 import { type Crumb, PageHeader } from "@/components/page-header";
 import { PaperActionsMenuItems } from "@/components/paper-actions";
-import { isBusy, StatusBadge } from "@/components/status-badge";
+import { isBusy } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -99,47 +99,32 @@ function LibraryPage() {
       <PageHeader
         breadcrumbs={breadcrumbs}
         actions={
-          <>
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              size="sm"
-              spacing={0}
-              value={layout}
-              onValueChange={(value) => value && setLayout(value as Layout)}
-              aria-label="Layout"
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            spacing={0}
+            value={layout}
+            onValueChange={(value) => value && setLayout(value as Layout)}
+            aria-label="Layout"
+          >
+            <ToggleGroupItem
+              value="list"
+              aria-label="List view"
+              title="List view"
+              className="px-2.5"
             >
-              <ToggleGroupItem
-                value="list"
-                aria-label="List view"
-                title="List view"
-                className="px-2.5"
-              >
-                <ListIcon />
-              </ToggleGroupItem>
-              <ToggleGroupItem
-                value="grid"
-                aria-label="Card view"
-                title="Card view"
-                className="px-2.5"
-              >
-                <LayoutGridIcon />
-              </ToggleGroupItem>
-            </ToggleGroup>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                dialog.openCreate(isExplorer ? (folder ?? null) : null, currentFolder?.name)
-              }
+              <ListIcon />
+            </ToggleGroupItem>
+            <ToggleGroupItem
+              value="grid"
+              aria-label="Card view"
+              title="Card view"
+              className="px-2.5"
             >
-              <FolderPlusIcon />{" "}
-              <span className="hidden @xl/main:inline">
-                {isExplorer && folder ? "New subfolder" : "New folder"}
-              </span>
-            </Button>
-            <NewPaperDialog folderId={isExplorer ? (folder ?? null) : null} />
-          </>
+              <LayoutGridIcon />
+            </ToggleGroupItem>
+          </ToggleGroup>
         }
       />
       <div className="flex flex-1 flex-col gap-4 p-4 pt-0">
@@ -214,7 +199,8 @@ function LibraryPage() {
               <TableRow>
                 <TableHead>Title</TableHead>
                 {!isExplorer && <TableHead className="w-48">Folder</TableHead>}
-                <TableHead className="w-32">Status</TableHead>
+                <TableHead className="w-56">Authors</TableHead>
+                <TableHead className="w-16">Year</TableHead>
                 <TableHead className="w-32 text-right">Added</TableHead>
                 <TableHead className="w-10">
                   <span className="sr-only">Actions</span>
@@ -228,6 +214,7 @@ function LibraryPage() {
                   folder={sub}
                   onNewSubfolder={() => dialog.openCreate(sub.id, sub.name)}
                   onRename={() => dialog.openRename(sub.id, sub.name)}
+                  emptyColumns={isExplorer ? 3 : 4}
                 />
               ))}
               {papers.data?.map((paper) => (
@@ -270,8 +257,11 @@ function LibraryPage() {
                       )}
                     </TableCell>
                   )}
-                  <TableCell>
-                    <StatusBadge status={paper.status} />
+                  <TableCell className="max-w-0 truncate text-muted-foreground">
+                    {formatAuthors(paper.authors) || "—"}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground tabular-nums">
+                    {paper.year ?? "—"}
                   </TableCell>
                   <TableCell className="text-right text-muted-foreground">
                     {paper.createdAt.toLocaleDateString()}
@@ -295,6 +285,13 @@ function LibraryPage() {
           </Table>
         )}
       </div>
+      <LibraryFab
+        folderId={isExplorer ? (folder ?? null) : null}
+        folderLabel={isExplorer && folder ? "New subfolder" : "New folder"}
+        onNewFolder={() =>
+          dialog.openCreate(isExplorer ? (folder ?? null) : null, currentFolder?.name)
+        }
+      />
       <FolderDialog
         state={dialog.state}
         onClose={dialog.close}
@@ -322,14 +319,21 @@ function rowClick(handlers: ReturnType<ReturnType<typeof usePaperClick>>) {
   };
 }
 
+function formatAuthors(authors: { name: string }[]) {
+  const names = authors.map((a) => a.name);
+  return names.length > 2 ? `${names[0]} et al.` : names.join(", ");
+}
+
 function FolderTableRow({
   folder,
   onNewSubfolder,
   onRename,
+  emptyColumns,
 }: {
   folder: FolderRow;
   onNewSubfolder: () => void;
   onRename: () => void;
+  emptyColumns: number;
 }) {
   return (
     <TableRow>
@@ -343,8 +347,7 @@ function FolderTableRow({
           {folder.name}
         </Link>
       </TableCell>
-      <TableCell />
-      <TableCell />
+      <TableCell colSpan={emptyColumns} />
       <TableCell>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

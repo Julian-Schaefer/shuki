@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileUpIcon, PlusIcon } from "lucide-react";
-import { type DragEvent, type FormEvent, useRef, useState } from "react";
+import { type DragEvent, type FormEvent, type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +23,13 @@ type NewPapers = { files: File[]; url: string };
 
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
-export function NewPaperDialog({ folderId = null }: { folderId?: string | null }) {
+export function NewPaperDialog({
+  folderId = null,
+  trigger,
+}: {
+  folderId?: string | null;
+  trigger?: ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const [files, setFiles] = useState<File[]>([]);
   const [url, setUrl] = useState("");
@@ -108,9 +114,11 @@ export function NewPaperDialog({ folderId = null }: { folderId?: string | null }
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm">
-          <PlusIcon /> <span className="hidden @xl/main:inline">Add paper</span>
-        </Button>
+        {trigger ?? (
+          <Button size="sm">
+            <PlusIcon /> Add paper
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <form onSubmit={onSubmit} className="grid gap-4">

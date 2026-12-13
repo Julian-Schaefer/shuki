@@ -4,6 +4,7 @@ import type { JobHandler } from "@shuki/jobs";
 import { storageKeys } from "@shuki/storage";
 import type { WorkerContext } from "../context";
 import { extractArticle } from "../lib/extract-article";
+import { extractXPost } from "../lib/extract-x-post";
 import { fetchPage, PermanentFetchError } from "../lib/fetch-page";
 import { localizeImages } from "../lib/localize-images";
 import { markProcessing, recordFailure } from "../lib/paper-status";
@@ -71,7 +72,8 @@ export const createClipUrlHandler =
         return;
       }
 
-      const article = extractArticle(page.html, page.finalUrl);
+      const article =
+        extractXPost(page.html, page.finalUrl) ?? extractArticle(page.html, page.finalUrl);
       const content = {
         content: article.text,
         html: await localizeImages(ctx, {

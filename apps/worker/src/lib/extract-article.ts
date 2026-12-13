@@ -24,7 +24,7 @@ function absolutize(value: string, base: string): string | null {
   }
 }
 
-function sanitize(html: string): string {
+export function sanitize(html: string): string {
   return sanitizeHtml(html, {
     allowedTags: [
       ...sanitizeHtml.defaults.allowedTags,
