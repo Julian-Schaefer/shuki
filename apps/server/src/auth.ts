@@ -34,6 +34,18 @@ export function createAuth({ env, db }: Pick<Services, "env" | "db">) {
               url,
             })
         : undefined,
+      // Sign-up answers the same for taken emails, so tell the real owner what happened.
+      onExistingUserSignUp: mailer
+        ? async ({ user }) =>
+            mailer.sendLink({
+              to: user.email,
+              subject: "You already have a Shuki account",
+              intro:
+                "Someone tried to create a Shuki account with this email address, but you already have one. If this was you, sign in. Forgot your password? Use “Forgot password?” on the sign-in page.",
+              action: "Sign in",
+              url: new URL("/login", env.APP_URL).toString(),
+            })
+        : undefined,
     },
     emailVerification: mailer
       ? {
